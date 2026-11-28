@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
@@ -45,7 +45,7 @@ afterEach(() => {
   cleanup();
 });
 
-test("Program Manager sees required and optional Activity Template fields before submitting", () => {
+test("Program Manager sees required markers and an optional Description before submitting", () => {
   render(
     <AccountScreen
       identity={manager}
@@ -54,10 +54,15 @@ test("Program Manager sees required and optional Activity Template fields before
     />
   );
 
+  for (const name of ["Name", "Minimum", "Maximum"]) {
+    const label = screen.getByText(name, { selector: "label" });
+    expect(within(label).getByText("*")).toBeVisible();
+  }
+  expect(screen.getByText("* Required")).toBeVisible();
   expect(
-    screen.getByText(/Name, Minimum, and Maximum are required/iu)
-  ).toBeVisible();
-  expect(screen.getByText(/Description is optional/iu)).toBeVisible();
+    screen.getByRole("textbox", { name: "Description (optional)" })
+  ).not.toBeRequired();
+  expect(screen.getByText("(optional)")).toBeVisible();
 });
 
 test("Program Manager can create a valid Activity Template with labeled keyboard-accessible fields", async () => {
@@ -75,17 +80,20 @@ test("Program Manager can create a valid Activity Template with labeled keyboard
   );
 
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Name"), "Focused Study");
   await user.type(
-    screen.getByLabelText("Description"),
+    screen.getByRole("textbox", { name: "Name" }),
+    "Focused Study"
+  );
+  await user.type(
+    screen.getByRole("textbox", { name: "Description (optional)" }),
     "Quiet reading and problem sets"
   );
   await user.selectOptions(
     screen.getByLabelText("Measurement Unit"),
     "minutes"
   );
-  await user.type(screen.getByLabelText("Minimum"), "5");
-  await user.type(screen.getByLabelText("Maximum"), "45");
+  await user.type(screen.getByRole("spinbutton", { name: "Minimum" }), "5");
+  await user.type(screen.getByRole("spinbutton", { name: "Maximum" }), "45");
   await user.click(
     screen.getByRole("button", { name: "Create Activity Template" })
   );
@@ -109,7 +117,7 @@ test("Program Manager can create a valid Activity Template with labeled keyboard
 
   expect(screen.getByText("Focused Study")).toBeVisible();
   expect(screen.getByText("5–45 minutes")).toBeVisible();
-  expect(screen.getByLabelText("Name")).toHaveValue("");
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("");
 });
 
 test("invalid template inputs show accessible field errors without submitting", async () => {
@@ -127,45 +135,45 @@ test("invalid template inputs show accessible field errors without submitting", 
   );
 
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Name"), "Study");
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "Study");
   await user.selectOptions(
     screen.getByLabelText("Measurement Unit"),
     "minutes"
   );
-  await user.type(screen.getByLabelText("Minimum"), "5.5");
-  await user.type(screen.getByLabelText("Maximum"), "1441");
+  await user.type(screen.getByRole("spinbutton", { name: "Minimum" }), "5.5");
+  await user.type(screen.getByRole("spinbutton", { name: "Maximum" }), "1441");
   await user.click(
     screen.getByRole("button", { name: "Create Activity Template" })
   );
 
   expect(onCreateTemplate).not.toHaveBeenCalled();
-  expect(screen.getByLabelText("Minimum")).toHaveAttribute(
+  expect(screen.getByRole("spinbutton", { name: "Minimum" })).toHaveAttribute(
     "aria-invalid",
     "true"
   );
-  expect(screen.getByLabelText("Maximum")).toHaveAttribute(
+  expect(screen.getByRole("spinbutton", { name: "Maximum" })).toHaveAttribute(
     "aria-invalid",
     "true"
   );
-  expect(screen.getByLabelText("Minimum")).toHaveAccessibleDescription(
-    /whole number/iu
-  );
-  expect(screen.getByLabelText("Maximum")).toHaveAccessibleDescription(
-    /1,440 minutes/iu
-  );
+  expect(
+    screen.getByRole("spinbutton", { name: "Minimum" })
+  ).toHaveAccessibleDescription(/whole number/iu);
+  expect(
+    screen.getByRole("spinbutton", { name: "Maximum" })
+  ).toHaveAccessibleDescription(/1,440 minutes/iu);
 
-  await user.clear(screen.getByLabelText("Minimum"));
-  await user.type(screen.getByLabelText("Minimum"), "45");
-  await user.clear(screen.getByLabelText("Maximum"));
-  await user.type(screen.getByLabelText("Maximum"), "10");
+  await user.clear(screen.getByRole("spinbutton", { name: "Minimum" }));
+  await user.type(screen.getByRole("spinbutton", { name: "Minimum" }), "45");
+  await user.clear(screen.getByRole("spinbutton", { name: "Maximum" }));
+  await user.type(screen.getByRole("spinbutton", { name: "Maximum" }), "10");
   await user.click(
     screen.getByRole("button", { name: "Create Activity Template" })
   );
 
   expect(onCreateTemplate).not.toHaveBeenCalled();
-  expect(screen.getByLabelText("Maximum")).toHaveAccessibleDescription(
-    /greater than or equal to minimum/iu
-  );
+  expect(
+    screen.getByRole("spinbutton", { name: "Maximum" })
+  ).toHaveAccessibleDescription(/greater than or equal to minimum/iu);
 });
 
 test("server rejection displays an error alert while preserving manager inputs", async () => {
@@ -183,15 +191,20 @@ test("server rejection displays an error alert while preserving manager inputs",
   );
 
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Name"), "Focused Study");
-  await user.type(screen.getByLabelText("Minimum"), "5");
-  await user.type(screen.getByLabelText("Maximum"), "45");
+  await user.type(
+    screen.getByRole("textbox", { name: "Name" }),
+    "Focused Study"
+  );
+  await user.type(screen.getByRole("spinbutton", { name: "Minimum" }), "5");
+  await user.type(screen.getByRole("spinbutton", { name: "Maximum" }), "45");
   await user.click(
     screen.getByRole("button", { name: "Create Activity Template" })
   );
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Forbidden");
-  expect(screen.getByLabelText("Name")).toHaveValue("Focused Study");
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
+    "Focused Study"
+  );
 });
 
 test("Participant sees persisted templates in a selectable library without manager creation controls", async () => {
@@ -240,29 +253,32 @@ test("switching Measurement Unit clears stale bound errors and keyboard navigati
   );
 
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Name"), "Flashcards");
-  await user.type(screen.getByLabelText("Description"), "Active recall cards");
-  await user.type(screen.getByLabelText("Minimum"), "10");
-  await user.type(screen.getByLabelText("Maximum"), "1500");
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "Flashcards");
+  await user.type(
+    screen.getByRole("textbox", { name: "Description (optional)" }),
+    "Active recall cards"
+  );
+  await user.type(screen.getByRole("spinbutton", { name: "Minimum" }), "10");
+  await user.type(screen.getByRole("spinbutton", { name: "Maximum" }), "1500");
   await user.click(
     screen.getByRole("button", { name: "Create Activity Template" })
   );
 
-  expect(screen.getByLabelText("Maximum")).toHaveAttribute(
+  expect(screen.getByRole("spinbutton", { name: "Maximum" })).toHaveAttribute(
     "aria-invalid",
     "true"
   );
 
   await user.selectOptions(screen.getByLabelText("Measurement Unit"), "counts");
-  expect(screen.getByLabelText("Maximum")).toHaveAttribute(
+  expect(screen.getByRole("spinbutton", { name: "Maximum" })).toHaveAttribute(
     "aria-invalid",
     "false"
   );
 
   await user.tab();
-  expect(screen.getByLabelText("Minimum")).toHaveFocus();
+  expect(screen.getByRole("spinbutton", { name: "Minimum" })).toHaveFocus();
   await user.tab();
-  expect(screen.getByLabelText("Maximum")).toHaveFocus();
+  expect(screen.getByRole("spinbutton", { name: "Maximum" })).toHaveFocus();
   await user.tab();
   expect(
     screen.getByRole("button", { name: "Create Activity Template" })

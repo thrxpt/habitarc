@@ -25,15 +25,19 @@ const publishTemplate = async (page: Page, name: string) => {
   await expect(
     page.getByRole("region", { name: "Today", exact: true })
   ).toHaveCount(0);
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page
-    .getByLabel("Description", { exact: true })
+    .getByRole("textbox", { name: "Description (optional)", exact: true })
     .fill("Focused study sessions");
   await page
     .getByLabel("Measurement Unit", { exact: true })
     .selectOption("minutes");
-  await page.getByLabel("Minimum", { exact: true }).fill("5");
-  await page.getByLabel("Maximum", { exact: true }).fill("45");
+  await page
+    .getByRole("spinbutton", { name: "Minimum", exact: true })
+    .fill("5");
+  await page
+    .getByRole("spinbutton", { name: "Maximum", exact: true })
+    .fill("45");
   await page
     .getByRole("button", { name: "Create Activity Template", exact: true })
     .click();
@@ -66,7 +70,9 @@ test("Participant records durable progress and safely retries lost responses and
   await page
     .getByRole("button", { name: new RegExp(templateName, "u") })
     .click();
-  await page.getByLabel("Daily Target", { exact: true }).fill("60");
+  await page
+    .getByRole("textbox", { name: "Daily Target", exact: true })
+    .fill("60");
   for (const checkbox of await page.getByRole("checkbox").all()) {
     // eslint-disable-next-line no-await-in-loop -- Keyboard/checkbox actions must occur sequentially.
     await checkbox.check();

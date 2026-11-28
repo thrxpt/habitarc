@@ -35,6 +35,8 @@ const FieldLegend = ({
   />
 );
 
+const FieldRequiredMark = () => <span aria-hidden="true">*</span>;
+
 const FieldGroup = ({ className, ...props }: React.ComponentProps<"div">) => (
   <div
     data-slot="field-group"
@@ -223,6 +225,7 @@ export {
   FieldError,
   FieldGroup,
   FieldLegend,
+  FieldRequiredMark,
   FieldSeparator,
   FieldSet,
   FieldContent,
