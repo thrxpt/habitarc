@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Alert, AlertDescription } from "#components/ui/alert.tsx";
 import { Button } from "#components/ui/button.tsx";
@@ -62,9 +62,8 @@ export const TemplateLibrary = ({
   onLoadMore,
 }: TemplateLibraryProps) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedTemplate = templates.find(
-    (template) => template.id === selectedId
-  );
+  const selectedPanelId = useId();
+  const isParticipant = role === "participant";
 
   return (
     <section
@@ -75,27 +74,28 @@ export const TemplateLibrary = ({
         id="template-library-heading"
         className="mb-3 text-[23px] leading-[1.3] font-[650]"
       >
-        {role === "participant"
+        {isParticipant
           ? "Activity Template library"
           : "Published Activity Templates"}
       </h2>
       {templates.length === 0 ? (
         <p className="text-muted-foreground leading-[1.65]">
-          {role === "participant"
+          {isParticipant
             ? "No Activity Templates are available yet."
             : "No Activity Templates published yet."}
         </p>
       ) : (
         <ul className="divide-y border-y">
           {templates.map((template) => {
-            const isSelected = template.id === selectedId;
+            const isSelected = isParticipant && template.id === selectedId;
             const range = formatTemplateRange(template);
             return (
               <li key={template.id} className="py-4">
-                {role === "participant" ? (
+                {isParticipant ? (
                   <button
                     type="button"
-                    aria-pressed={isSelected}
+                    aria-expanded={isSelected}
+                    aria-controls={isSelected ? selectedPanelId : undefined}
                     onClick={() => {
                       setSelectedId((previous) =>
                         previous === template.id ? null : template.id
@@ -128,6 +128,29 @@ export const TemplateLibrary = ({
                     />
                   </div>
                 )}
+                {isSelected && (
+                  <div id={selectedPanelId} className="px-4">
+                    {habitWorkspace ? (
+                      <HabitCreateForm
+                        template={template}
+                        accountDate={habitWorkspace.accountDate}
+                        timezone={habitWorkspace.timezone}
+                        existingHabit={habitWorkspace.items.find(
+                          (item) =>
+                            item.template.id === template.id &&
+                            (item.archivedFrom === null ||
+                              item.archivedFrom > habitWorkspace.accountDate)
+                        )}
+                        onCreateHabit={onCreateHabit}
+                      />
+                    ) : (
+                      <p className="text-muted-foreground mt-4 text-sm leading-[1.6]">
+                        Selected Activity Template: {template.name} ({range}
+                        ).
+                      </p>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}
@@ -154,27 +177,6 @@ export const TemplateLibrary = ({
               : "Load more Activity Templates"}
           </Button>
         </div>
-      )}
-      {role === "participant" && selectedTemplate && (
-        <p className="text-muted-foreground mt-4 text-sm leading-[1.6]">
-          Selected Activity Template: {selectedTemplate.name} (
-          {formatTemplateRange(selectedTemplate)}).
-        </p>
-      )}
-      {role === "participant" && selectedTemplate && habitWorkspace && (
-        <HabitCreateForm
-          key={selectedTemplate.id}
-          template={selectedTemplate}
-          accountDate={habitWorkspace.accountDate}
-          timezone={habitWorkspace.timezone}
-          existingHabit={habitWorkspace.items.find(
-            (item) =>
-              item.template.id === selectedTemplate.id &&
-              (item.archivedFrom === null ||
-                item.archivedFrom > habitWorkspace.accountDate)
-          )}
-          onCreateHabit={onCreateHabit}
-        />
       )}
     </section>
   );

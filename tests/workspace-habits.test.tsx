@@ -66,6 +66,43 @@ const findMissingDescriptionTargets = (container: HTMLElement): string[] =>
       )
   );
 
+test("Participant opens Habit setup below the selected Activity Template in keyboard order", async () => {
+  const dailyWalk = { ...template, id: "walk", name: "Daily Walk" };
+  const flashcards = { ...template, id: "cards", name: "Flashcards" };
+  render(
+    <AccountScreen
+      identity={participant}
+      templates={[template, dailyWalk, flashcards]}
+      habitWorkspace={workspace}
+      onSessionChanged={sessionChanged}
+    />
+  );
+
+  const user = userEvent.setup();
+  const walkButton = screen.getByRole("button", { name: /Daily Walk/u });
+  const flashcardsButton = screen.getByRole("button", { name: /Flashcards/u });
+  await user.click(walkButton);
+
+  const walkForm = screen.getByRole("form", { name: "Start Daily Walk Habit" });
+  expect(walkButton.closest("li")).toContainElement(walkForm);
+  expect(walkButton).toHaveAttribute("aria-expanded", "true");
+  await user.tab();
+  expect(
+    within(walkForm).getByRole("textbox", { name: "Daily Target" })
+  ).toHaveFocus();
+
+  await user.click(flashcardsButton);
+  expect(walkButton).toHaveAttribute("aria-expanded", "false");
+  expect(walkForm).not.toBeInTheDocument();
+  expect(flashcardsButton.closest("li")).toContainElement(
+    screen.getByRole("form", { name: "Start Flashcards Habit" })
+  );
+
+  await user.click(flashcardsButton);
+  expect(flashcardsButton).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+});
+
 test("Participant sees required Daily Target and Schedule markers before starting a Habit", async () => {
   render(
     <AccountScreen
