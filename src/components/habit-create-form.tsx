@@ -11,6 +11,7 @@ import {
   FieldGroup,
   FieldLabel,
   FieldLegend,
+  FieldRequiredMark,
   FieldSet,
 } from "#components/ui/field.tsx";
 import { Input } from "#components/ui/input.tsx";
@@ -130,11 +131,15 @@ export const HabitCreateForm = ({
         Starts on your account date, {accountDate} ({timezone}).
       </p>
       <FieldGroup>
+        <FieldDescription>* Required</FieldDescription>
         <Field data-invalid={Boolean(fieldErrors.dailyTarget)}>
-          <FieldLabel htmlFor="habit-target">Daily Target</FieldLabel>
+          <FieldLabel htmlFor="habit-target">
+            Daily Target <FieldRequiredMark />
+          </FieldLabel>
           <Input
             id="habit-target"
             inputMode="numeric"
+            required
             value={dailyTarget}
             disabled={pending}
             aria-invalid={Boolean(fieldErrors.dailyTarget)}
@@ -169,7 +174,9 @@ export const HabitCreateForm = ({
               : "habit-weekdays-help habit-weekdays-error"
           }
         >
-          <FieldLegend>Schedule</FieldLegend>
+          <FieldLegend>
+            Schedule <FieldRequiredMark />
+          </FieldLegend>
           <FieldDescription id="habit-weekdays-help">
             Choose at least one weekday. Select all seven for every day.
           </FieldDescription>

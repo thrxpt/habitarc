@@ -22,15 +22,19 @@ const signOut = async (page: Page) => {
 
 const publishTemplate = async (page: Page, name: string) => {
   await signIn(page, "manager@example.test");
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page
-    .getByLabel("Description", { exact: true })
+    .getByRole("textbox", { name: "Description (optional)", exact: true })
     .fill("Quiet reading and problem sets");
   await page
     .getByLabel("Measurement Unit", { exact: true })
     .selectOption("minutes");
-  await page.getByLabel("Minimum", { exact: true }).fill("5");
-  await page.getByLabel("Maximum", { exact: true }).fill("45");
+  await page
+    .getByRole("spinbutton", { name: "Minimum", exact: true })
+    .fill("5");
+  await page
+    .getByRole("spinbutton", { name: "Maximum", exact: true })
+    .fill("45");
   await page
     .getByRole("button", { name: "Create Activity Template", exact: true })
     .click();
@@ -80,7 +84,9 @@ test("a Participant starts a private weekday Habit and retrieves it after reload
   await expect(
     page.getByText("5–45 minutes", { exact: true }).first()
   ).toBeVisible();
-  await page.getByLabel("Daily Target", { exact: true }).fill("60");
+  await page
+    .getByRole("textbox", { name: "Daily Target", exact: true })
+    .fill("60");
   for (const weekday of [
     "Monday",
     "Tuesday",
@@ -165,7 +171,10 @@ test("a narrow-screen Participant corrects invalid settings and starts an every-
   await page
     .getByRole("button", { name: new RegExp(templateName, "u") })
     .click();
-  const target = page.getByLabel("Daily Target", { exact: true });
+  const target = page.getByRole("textbox", {
+    name: "Daily Target",
+    exact: true,
+  });
   await target.fill("4.5");
   await page.getByRole("button", { name: "Start Habit", exact: true }).click();
   await expect(target).toHaveAttribute("aria-invalid", "true");
