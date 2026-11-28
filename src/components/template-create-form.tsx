@@ -9,6 +9,7 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldRequiredMark,
 } from "#components/ui/field.tsx";
 import { Input } from "#components/ui/input.tsx";
 
@@ -134,8 +135,7 @@ export const TemplateCreateForm = ({
       </h2>
       <p className="text-muted-foreground mb-6 max-w-prose leading-[1.65]">
         Define a shared activity, its Measurement Unit, and valid whole-number
-        entry bounds. Name, Minimum, and Maximum are required. Description is
-        optional.
+        entry bounds.
       </p>
       <form
         noValidate
@@ -145,11 +145,14 @@ export const TemplateCreateForm = ({
         }}
       >
         <FieldGroup>
+          <FieldDescription>* Required</FieldDescription>
           <Field
             data-disabled={pending}
             data-invalid={fieldErrors.name !== undefined}
           >
-            <FieldLabel htmlFor="template-name">Name</FieldLabel>
+            <FieldLabel htmlFor="template-name">
+              Name <FieldRequiredMark />
+            </FieldLabel>
             <Input
               id="template-name"
               name="name"
@@ -179,7 +182,12 @@ export const TemplateCreateForm = ({
             data-disabled={pending}
             data-invalid={fieldErrors.description !== undefined}
           >
-            <FieldLabel htmlFor="template-description">Description</FieldLabel>
+            <FieldLabel htmlFor="template-description">
+              Description{" "}
+              <span className="text-muted-foreground font-normal">
+                (optional)
+              </span>
+            </FieldLabel>
             <textarea
               id="template-description"
               name="description"
@@ -264,7 +272,9 @@ export const TemplateCreateForm = ({
                   data-disabled={pending}
                   data-invalid={fieldError !== undefined}
                 >
-                  <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                  <FieldLabel htmlFor={id}>
+                    {label} <FieldRequiredMark />
+                  </FieldLabel>
                   <Input
                     id={id}
                     name={field}

@@ -66,6 +66,33 @@ const findMissingDescriptionTargets = (container: HTMLElement): string[] =>
       )
   );
 
+test("Participant sees required Daily Target and Schedule markers before starting a Habit", async () => {
+  render(
+    <AccountScreen
+      identity={participant}
+      templates={[template]}
+      habitWorkspace={workspace}
+      onSessionChanged={sessionChanged}
+    />
+  );
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: /Focused Study/u }));
+
+  const form = within(
+    screen.getByRole("form", { name: "Start Focused Study Habit" })
+  );
+  const targetLabel = form.getByText("Daily Target", { selector: "label" });
+  const scheduleLegend = form.getByText("Schedule", { selector: "legend" });
+  expect(within(targetLabel).getByText("*")).toBeVisible();
+  expect(within(scheduleLegend).getByText("*")).toBeVisible();
+  expect(form.getByText("* Required")).toBeVisible();
+  expect(form.getByRole("textbox", { name: "Daily Target" })).toBeRequired();
+  expect(
+    form.getByRole("group", { name: "Schedule" })
+  ).toHaveAccessibleDescription(/Choose at least one weekday/u);
+});
+
 test("Participant selects a template, starts a weekday Habit above the entry maximum, and sees persisted settings", async () => {
   const create = vi
     .fn<(draft: HabitDraft) => Promise<CreateHabitResult>>()
@@ -81,7 +108,7 @@ test("Participant selects a template, starts a weekday Habit above the entry max
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Focused Study/u }));
-  await user.type(screen.getByLabelText("Daily Target"), "60");
+  await user.type(screen.getByRole("textbox", { name: "Daily Target" }), "60");
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) {
     // eslint-disable-next-line no-await-in-loop -- User interactions must complete in order.
     await user.click(screen.getByRole("checkbox", { name: day }));
@@ -134,16 +161,18 @@ test.each(["4", "1.5", "1441", "1e2"])(
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /Focused Study/u }));
-    await user.type(screen.getByLabelText("Daily Target"), target);
+    await user.type(
+      screen.getByRole("textbox", { name: "Daily Target" }),
+      target
+    );
     await user.click(screen.getByRole("button", { name: "Start Habit" }));
     expect(create).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Daily Target")).toHaveAttribute(
-      "aria-invalid",
-      "true"
-    );
-    expect(screen.getByLabelText("Daily Target")).toHaveAccessibleDescription(
-      /whole number from 5 to 1,440 minutes/u
-    );
+    expect(
+      screen.getByRole("textbox", { name: "Daily Target" })
+    ).toHaveAttribute("aria-invalid", "true");
+    expect(
+      screen.getByRole("textbox", { name: "Daily Target" })
+    ).toHaveAccessibleDescription(/whole number from 5 to 1,440 minutes/u);
     expect(
       screen.getByRole("checkbox", { name: "Monday" })
     ).toHaveAccessibleDescription(/Choose at least one weekday/u);
@@ -161,7 +190,7 @@ test("Habit field descriptions reference existing elements before, during, and a
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Focused Study/u }));
-  const target = screen.getByLabelText("Daily Target");
+  const target = screen.getByRole("textbox", { name: "Daily Target" });
   const monday = screen.getByRole("checkbox", { name: "Monday" });
   const schedule = screen.getByRole("group", { name: "Schedule" });
   expect(findMissingDescriptionTargets(container)).toEqual([]);
@@ -203,14 +232,16 @@ test("a save failure preserves inputs for retry and a concurrent existing Habit 
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Focused Study/u }));
-  await user.type(screen.getByLabelText("Daily Target"), "60");
+  await user.type(screen.getByRole("textbox", { name: "Daily Target" }), "60");
   screen.getByRole("checkbox", { name: "Monday" }).focus();
   await user.keyboard("[Space]");
   await user.click(screen.getByRole("button", { name: "Start Habit" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Service temporarily unavailable"
   );
-  expect(screen.getByLabelText("Daily Target")).toHaveValue("60");
+  expect(screen.getByRole("textbox", { name: "Daily Target" })).toHaveValue(
+    "60"
+  );
   expect(screen.getByRole("checkbox", { name: "Monday" })).toBeChecked();
   await user.click(screen.getByRole("button", { name: "Start Habit" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -241,7 +272,7 @@ test("all seven selected weekdays are saved and displayed as every day", async (
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Focused Study/u }));
-  await user.type(screen.getByLabelText("Daily Target"), "60");
+  await user.type(screen.getByRole("textbox", { name: "Daily Target" }), "60");
   for (const checkbox of screen.getAllByRole("checkbox")) {
     // eslint-disable-next-line no-await-in-loop -- User interactions must complete in order.
     await user.click(checkbox);
@@ -294,15 +325,17 @@ test("a template changed after selection returns the server's new Daily Target b
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Focused Study/u }));
-  await user.type(screen.getByLabelText("Daily Target"), "60");
+  await user.type(screen.getByRole("textbox", { name: "Daily Target" }), "60");
   await user.click(screen.getByRole("checkbox", { name: "Monday" }));
   await user.click(screen.getByRole("button", { name: "Start Habit" }));
-  expect(screen.getByLabelText("Daily Target")).toHaveAttribute(
+  expect(screen.getByRole("textbox", { name: "Daily Target" })).toHaveAttribute(
     "aria-invalid",
     "true"
   );
-  expect(screen.getByLabelText("Daily Target")).toHaveAccessibleDescription(
-    /from 90 to 1,440 minutes/u
+  expect(
+    screen.getByRole("textbox", { name: "Daily Target" })
+  ).toHaveAccessibleDescription(/from 90 to 1,440 minutes/u);
+  expect(screen.getByRole("textbox", { name: "Daily Target" })).toHaveValue(
+    "60"
   );
-  expect(screen.getByLabelText("Daily Target")).toHaveValue("60");
 });
