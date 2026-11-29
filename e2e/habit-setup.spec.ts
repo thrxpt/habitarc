@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Client } from "pg";
 
-import { e2eDatabaseURL, e2ePassword } from "./accounts";
+import { e2eDatabaseURL, e2ePassword, resetE2ERateLimits } from "./accounts";
+
+test.beforeEach(resetE2ERateLimits);
 
 const signIn = async (page: Page, email: string) => {
   await page.getByLabel("Email", { exact: true }).fill(email);

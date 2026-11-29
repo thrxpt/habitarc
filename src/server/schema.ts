@@ -132,7 +132,7 @@ export const activityTemplate = pgTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     description: text("description").default("").notNull(),
-    unit: text("unit").notNull(),
+    unit: text("unit", { enum: MEASUREMENT_UNITS }).notNull(),
     entryMinimum: integer("entry_minimum").notNull(),
     entryMaximum: integer("entry_maximum").notNull(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),

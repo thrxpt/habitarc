@@ -3,17 +3,10 @@ import type { Page } from "@playwright/test";
 import { Pool } from "pg";
 
 import { addCalendarDays } from "../src/calendar";
-import { e2eDatabaseURL, e2ePassword } from "./accounts";
+import { e2eDatabaseURL, e2ePassword, resetE2ERateLimits } from "./accounts";
+import { HISTORY_FIXTURE_NAME } from "./history-fixture";
 
-test.beforeEach(async () => {
-  // Browser scenarios share the same loopback IP and disposable database.
-  const pool = new Pool({ connectionString: e2eDatabaseURL().toString() });
-  try {
-    await pool.query('TRUNCATE "rateLimit"');
-  } finally {
-    await pool.end();
-  }
-});
+test.beforeEach(resetE2ERateLimits);
 
 const signIn = async (page: Page, email: string) => {
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -909,6 +902,169 @@ test("AC-F10-1: a Participant sets a local Reminder and sees the Today due indic
     await expect(todayCard).toContainText("40 / 40 minutes");
     await expect(todayCard.getByRole("status").first()).toHaveText("");
     await expect(todayCard).not.toContainText("Reminder due");
+  } finally {
+    await setClock(null);
+    await pool.end();
+  }
+});
+
+test("AC-F11-1/3: a Participant filters a private report by keyboard and sees a History correction", async ({
+  page,
+}) => {
+  const templateName = "Report Study E2E";
+  const participantEmail = "reports@example.test";
+  const pool = new Pool({ connectionString: e2eDatabaseURL().toString() });
+  const setClock = async (instant: string | null) =>
+    await pool.query("UPDATE e2e_clock.override SET instant = $1", [instant]);
+  try {
+    await setClock("2026-11-02T12:00:00+07:00");
+    await page.goto("/");
+    await publishTemplate(page, templateName);
+    await signIn(page, participantEmail);
+
+    await page
+      .getByRole("button", { name: new RegExp(templateName, "u") })
+      .click();
+    const start = page.getByRole("form", {
+      name: `Start ${templateName} Habit`,
+    });
+    await start.getByRole("textbox", { name: "Daily Target" }).fill("40");
+    for (const weekday of [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+    ]) {
+      // eslint-disable-next-line no-await-in-loop -- Each edit must update the form before the next interaction.
+      await start.getByRole("checkbox", { name: weekday, exact: true }).check();
+    }
+    await start.getByRole("button", { name: "Start Habit" }).click();
+    await expect(start).toHaveCount(0);
+
+    await pool.query(
+      `INSERT INTO activity_entry (id, habit_id, activity_date, amount)
+       SELECT gen_random_uuid()::text, h.id, log.date::date, log.amount
+       FROM habit h
+       JOIN activity_template t ON t.id = h.template_id
+       JOIN "user" u ON u.id = h.participant_id
+       CROSS JOIN (VALUES
+         ('2026-11-06', 40), ('2026-11-09', 40), ('2026-11-10', 40),
+         ('2026-11-11', 15), ('2026-11-12', 45), ('2026-11-15', 30),
+         ('2026-11-16', 42)
+       ) AS log(date, amount)
+       WHERE u.email = $2 AND t.name = $1`,
+      [templateName, participantEmail]
+    );
+    await setClock("2026-11-16T12:00:00+07:00");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "Today", exact: true })
+    ).toContainText("42 / 40 minutes");
+
+    await page
+      .getByRole("button", { name: new RegExp(HISTORY_FIXTURE_NAME, "u") })
+      .click();
+    const startSecond = page.getByRole("form", {
+      name: `Start ${HISTORY_FIXTURE_NAME} Habit`,
+    });
+    await startSecond.getByRole("textbox", { name: "Daily Target" }).fill("30");
+    await startSecond
+      .getByRole("checkbox", { name: "Monday", exact: true })
+      .check();
+    await startSecond.getByRole("button", { name: "Start Habit" }).click();
+    await expect(startSecond).toHaveCount(0);
+
+    const reportLink = page.getByRole("link", {
+      name: `View progress report for ${templateName}`,
+    });
+    await expect(reportLink).toBeVisible();
+    await reportLink.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveTitle("Progress reports · Habitarc");
+
+    const period = page.getByRole("region", { name: "Period totals" });
+    const daily = page.getByRole("table", { name: "Daily activity" });
+    await expect(period).toContainText("2026-11-09 to 2026-11-15");
+    await expect(period).toContainText("170 minutes");
+    await expect(period).toContainText("3 of 5 scheduled dates");
+    await expect(period).toContainText("60%");
+    await expect(
+      page.getByRole("region", { name: "Lifetime Streaks" })
+    ).toContainText("Longest Streak");
+    await expect(daily.getByRole("row", { name: /2026-11-15/u })).toContainText(
+      "30 minutes"
+    );
+    await expect(daily.getByRole("row", { name: /2026-11-15/u })).toContainText(
+      "Not scheduled"
+    );
+    await expect(daily.getByRole("row", { name: /2026-11-16/u })).toHaveCount(
+      0
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBe(360);
+
+    const habitFilter = page.getByRole("combobox", { name: "Habit" });
+    const periodFilter = page.getByRole("combobox", { name: "Period" });
+    await habitFilter.focus();
+    await page.keyboard.press("Tab");
+    await expect(periodFilter).toBeFocused();
+    await page.keyboard.press("3");
+    await expect(periodFilter).toHaveValue("30");
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Apply filters" })
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(period).toContainText("2026-10-17 to 2026-11-15");
+    await expect(period).toContainText("210 minutes");
+    await expect(period).toContainText("4 of 10 scheduled dates");
+    const reportURL = page.url();
+
+    await page.getByRole("link", { name: "View history" }).click();
+    const correctedDate = page.getByRole("region", {
+      name: "2026-11-12",
+      exact: true,
+    });
+    await correctedDate.getByRole("button", { name: /^Edit entry/u }).click();
+    await correctedDate.getByLabel("Amount (minutes)").fill("20");
+    await correctedDate.getByRole("button", { name: "Save changes" }).click();
+    await expect(correctedDate).toContainText("20 / 40 minutes");
+    await page.goto(reportURL);
+    await expect(period).toContainText("185 minutes");
+    await expect(period).toContainText("3 of 10 scheduled dates");
+    await expect(period).toContainText("30%");
+
+    await habitFilter.focus();
+    await page.keyboard.press("h");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", {
+        name: `${HISTORY_FIXTURE_NAME} progress report`,
+      })
+    ).toBeVisible();
+    await expect(period).toContainText("0 of 0 scheduled dates");
+    await expect(period).toContainText("Not scheduled");
+    await expect(daily).toHaveCount(0);
+
+    await signOut(page);
+    const unavailable = page.getByRole("heading", {
+      name: "Report unavailable",
+    });
+    const anonymous = await page.goto(reportURL);
+    expect(anonymous?.status()).toBe(401);
+    await expect(unavailable).toBeVisible();
+    await expect(page.getByText(templateName)).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to workspace" }).click();
+    await signIn(page, "b@example.test");
+    const unowned = await page.goto(reportURL);
+    expect(unowned?.status()).toBe(404);
+    await expect(unavailable).toBeVisible();
+    await expect(page.getByText(templateName)).toHaveCount(0);
   } finally {
     await setClock(null);
     await pool.end();

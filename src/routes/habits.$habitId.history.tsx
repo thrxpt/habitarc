@@ -57,9 +57,21 @@ const HistoryPage = () => {
         await router.navigate({ to: "/", replace: true });
       }}
     >
-      <Link to="/" className="mb-6 inline-block text-sm underline">
-        Back to workspace
-      </Link>
+      <nav
+        aria-label="Habit navigation"
+        className="mb-6 flex flex-wrap gap-x-4 gap-y-2 text-sm"
+      >
+        <Link to="/" className="underline">
+          Back to workspace
+        </Link>
+        <Link
+          to="/reports"
+          search={{ habitId: history.habitId }}
+          className="underline"
+        >
+          View progress report
+        </Link>
+      </nav>
       <PageHeading>{history.template.name} history</PageHeading>
       <p className="text-muted-foreground mb-2 text-sm">
         Signed in as {viewer.name}

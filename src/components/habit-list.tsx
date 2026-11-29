@@ -182,13 +182,22 @@ export const HabitList = ({
                       }}
                     />
                   )}
-                <a
-                  href={`/habits/${encodeURIComponent(habit.id)}/history`}
-                  className="mt-4 inline-block text-sm underline"
-                >
-                  View history
-                  <span className="sr-only"> for {habit.template.name}</span>
-                </a>
+                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                  <a
+                    href={`/habits/${encodeURIComponent(habit.id)}/history`}
+                    className="underline"
+                  >
+                    View history
+                    <span className="sr-only"> for {habit.template.name}</span>
+                  </a>
+                  <a
+                    href={`/reports?habitId=${encodeURIComponent(habit.id)}`}
+                    className="underline"
+                  >
+                    View progress report
+                    <span className="sr-only"> for {habit.template.name}</span>
+                  </a>
+                </div>
               </li>
             );
           })}

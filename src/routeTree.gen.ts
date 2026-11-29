@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as HabitsHabitIdHistoryRouteImport } from './routes/habits.$habitId.history'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -31,30 +37,34 @@ const HabitsHabitIdHistoryRoute = HabitsHabitIdHistoryRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/reports': typeof ReportsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/habits/$habitId/history': typeof HabitsHabitIdHistoryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/reports': typeof ReportsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/habits/$habitId/history': typeof HabitsHabitIdHistoryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/reports': typeof ReportsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/habits/$habitId/history': typeof HabitsHabitIdHistoryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/auth/$' | '/habits/$habitId/history'
+  fullPaths: '/' | '/reports' | '/api/auth/$' | '/habits/$habitId/history'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/auth/$' | '/habits/$habitId/history'
-  id: '__root__' | '/' | '/api/auth/$' | '/habits/$habitId/history'
+  to: '/' | '/reports' | '/api/auth/$' | '/habits/$habitId/history'
+  id: '__root__' | '/' | '/reports' | '/api/auth/$' | '/habits/$habitId/history'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ReportsRoute: typeof ReportsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   HabitsHabitIdHistoryRoute: typeof HabitsHabitIdHistoryRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ReportsRoute: ReportsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   HabitsHabitIdHistoryRoute: HabitsHabitIdHistoryRoute,
 }
