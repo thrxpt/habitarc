@@ -1,3 +1,5 @@
+import { Pool } from "pg";
+
 export const E2E_ORIGIN = "http://127.0.0.1:4173";
 const E2E_DATABASE_PATTERN = /^e2e_[\da-f]{32}$/u;
 
@@ -8,6 +10,11 @@ export const E2E_ACCOUNTS = [
   {
     name: "History Participant",
     email: "history@example.test",
+    role: "participant",
+  },
+  {
+    name: "Report Participant",
+    email: "reports@example.test",
     role: "participant",
   },
   {
@@ -41,4 +48,14 @@ export const e2eDatabaseURL = (): URL => {
   const url = new URL(controlURL);
   url.pathname = `/${databaseName}`;
   return url;
+};
+
+export const resetE2ERateLimits = async () => {
+  // Browser scenarios share the same loopback IP and disposable database.
+  const pool = new Pool({ connectionString: e2eDatabaseURL().toString() });
+  try {
+    await pool.query('TRUNCATE "rateLimit"');
+  } finally {
+    await pool.end();
+  }
 };

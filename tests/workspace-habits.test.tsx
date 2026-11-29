@@ -62,6 +62,35 @@ const workspace: HabitWorkspace = {
 const sessionChanged = async () => {};
 afterEach(cleanup);
 
+test("the workspace report links identify same-name Habits by Daily Target", () => {
+  const alternative: Habit = {
+    ...habit,
+    id: "habit-b",
+    template: { ...template, id: "study-alternative" },
+    goal: { ...habit.goal, dailyTarget: 30 },
+  };
+  render(
+    <AccountScreen
+      identity={participant}
+      templates={[template, alternative.template]}
+      habitWorkspace={{ ...workspace, items: [habit, alternative] }}
+      onSessionChanged={sessionChanged}
+    />
+  );
+
+  const habits = within(screen.getByRole("region", { name: "Your Habits" }));
+  expect(
+    habits.getByRole("link", {
+      name: /View progress report for Focused Study · Target 60 minutes/u,
+    })
+  ).toHaveAttribute("href", "/reports?habitId=habit-a");
+  expect(
+    habits.getByRole("link", {
+      name: /View progress report for Focused Study · Target 30 minutes/u,
+    })
+  ).toHaveAttribute("href", "/reports?habitId=habit-b");
+});
+
 const DESCRIPTION_SEPARATOR = /\s+/u;
 const findMissingDescriptionTargets = (container: HTMLElement): string[] =>
   [...container.querySelectorAll("[aria-describedby]")].flatMap((element) =>

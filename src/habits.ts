@@ -55,6 +55,11 @@ export interface Habit {
   pendingGoal: GoalSnapshot | null;
 }
 
+export type ReportHabit = Pick<Habit, "id" | "startDate" | "archivedFrom"> & {
+  template: Pick<ActivityTemplate, "name" | "unit">;
+  goal: GoalDraft;
+};
+
 export interface HabitWorkspace {
   accountDate: string;
   timezone: string;
@@ -363,3 +368,45 @@ export const formatSchedule = (weekdays: number[]): string =>
     : WEEKDAYS.filter((day) => weekdays.includes(day.value))
         .map((day) => day.label)
         .join(", ");
+
+export const formatTrackingPeriod = (
+  { startDate, archivedFrom }: Pick<Habit, "startDate" | "archivedFrom">,
+  accountDate: string
+): string => {
+  const start = `Started ${startDate}`;
+  if (archivedFrom === null) {
+    return start;
+  }
+  const label = archivedFrom > accountDate ? "Archive begins" : "Archived from";
+  return `${start} · ${label} ${archivedFrom}`;
+};
+
+export const formatHabitReportLabels = (
+  habits: readonly ReportHabit[],
+  accountDate: string
+) => {
+  const idsByLabel = new Map<string, string[]>();
+  for (const habit of habits) {
+    const { id, template, goal } = habit;
+    const target = goal.dailyTarget.toLocaleString("en-US");
+    const schedule = formatSchedule(goal.weekdays);
+    const period = formatTrackingPeriod(habit, accountDate);
+    const label = `${template.name} · Target ${target} ${template.unit} · ${schedule} · ${period}`;
+    const ids = idsByLabel.get(label) ?? [];
+    ids.push(id);
+    idsByLabel.set(label, ids);
+  }
+  return new Map(
+    [...idsByLabel].flatMap(([label, ids]) =>
+      ids.map(
+        (id, index) =>
+          [
+            id,
+            ids.length === 1
+              ? label
+              : `${label} (${index + 1} of ${ids.length})`,
+          ] as const
+      )
+    )
+  );
+};

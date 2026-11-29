@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
 import { addCalendarDays } from "../calendar";
-import { formatSchedule } from "../habits";
+import {
+  formatHabitReportLabels,
+  formatSchedule,
+  formatTrackingPeriod,
+} from "../habits";
 import type {
   ArchiveHabitDraft,
   ArchiveHabitResponse,
   GoalRevisionDraft,
   GoalRevisionResponse,
-  Habit,
   HabitWorkspace,
   ReminderDraft,
   SetReminderResponse,
@@ -16,16 +19,6 @@ import { formatTemplateRange } from "../templates";
 import { GoalRevisionForm } from "./goal-revision-form";
 import { HabitArchiveForm } from "./habit-archive-form";
 import { HabitReminderForm } from "./habit-reminder-form";
-
-const formatTrackingPeriod = (habit: Habit, accountDate: string): string => {
-  const start = `Started ${habit.startDate}`;
-  if (habit.archivedFrom === null) {
-    return start;
-  }
-  const label =
-    habit.archivedFrom > accountDate ? "Archive begins" : "Archived from";
-  return `${start} · ${label} ${habit.archivedFrom}`;
-};
 
 interface ArchiveNotice {
   templateName: string;
@@ -52,6 +45,10 @@ export const HabitList = ({
   onSetReminder?: (draft: ReminderDraft) => Promise<SetReminderResponse>;
 }) => {
   const tomorrow = addCalendarDays(workspace.accountDate, 1);
+  const reportLabels = formatHabitReportLabels(
+    workspace.items,
+    workspace.accountDate
+  );
   const [archiveStatus, setArchiveStatus] = useState<ArchiveNotice | null>(
     null
   );
@@ -182,13 +179,24 @@ export const HabitList = ({
                       }}
                     />
                   )}
-                <a
-                  href={`/habits/${encodeURIComponent(habit.id)}/history`}
-                  className="mt-4 inline-block text-sm underline"
-                >
-                  View history
-                  <span className="sr-only"> for {habit.template.name}</span>
-                </a>
+                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                  <a
+                    href={`/habits/${encodeURIComponent(habit.id)}/history`}
+                    className="underline"
+                  >
+                    View history
+                    <span className="sr-only"> for {habit.template.name}</span>
+                  </a>
+                  <a
+                    href={`/reports?habitId=${encodeURIComponent(habit.id)}`}
+                    className="underline"
+                  >
+                    {"View progress report "}
+                    <span className="sr-only">
+                      for {reportLabels.get(habit.id) ?? habit.template.name}
+                    </span>
+                  </a>
+                </div>
               </li>
             );
           })}
