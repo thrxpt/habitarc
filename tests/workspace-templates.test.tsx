@@ -221,12 +221,12 @@ test("Participant sees persisted templates in a selectable library without manag
   ).not.toBeInTheDocument();
 
   const option = screen.getByRole("button", { name: /Focused Study/iu });
-  expect(option).toHaveAttribute("aria-pressed", "false");
+  expect(option).toHaveAttribute("aria-expanded", "false");
   expect(screen.getByText("Quiet reading and problem sets")).toBeVisible();
   expect(screen.getByText("5–45 minutes")).toBeVisible();
 
   await userEvent.setup().click(option);
-  expect(option).toHaveAttribute("aria-pressed", "true");
+  expect(option).toHaveAttribute("aria-expanded", "true");
 });
 
 test("switching Measurement Unit clears stale bound errors and keyboard navigation works end to end", async () => {
@@ -316,7 +316,7 @@ test("Participant can load additional template pages while preserving selection 
   const user = userEvent.setup();
   const firstOption = screen.getByRole("button", { name: /Focused Study/iu });
   await user.click(firstOption);
-  expect(firstOption).toHaveAttribute("aria-pressed", "true");
+  expect(firstOption).toHaveAttribute("aria-expanded", "true");
 
   const loadMoreButton = screen.getByRole("button", {
     name: "Load more Activity Templates",
@@ -334,7 +334,7 @@ test("Participant can load additional template pages while preserving selection 
     />
   );
 
-  expect(firstOption).toHaveAttribute("aria-pressed", "true");
+  expect(firstOption).toHaveAttribute("aria-expanded", "true");
   expect(
     screen.getByRole("button", { name: /Zebra Sprint/iu })
   ).toBeInTheDocument();
