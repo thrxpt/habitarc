@@ -18,12 +18,12 @@ Read the [SRS](../../srs.md), [System-Level SDS](../../system-sds.md), [feature 
 
 ## Local verification
 
-On commit `20cc82e`, `vp test --run --passWithNoTests=false` passed 139 tests with PostgreSQL 17. `vp run test:e2e` passed all 11 Chromium tests. Formatting, lint, type checking, migration checks, and the production build also passed.
+On implementation commit `f23deb1`, `vp test --run --passWithNoTests=false` passed 140 tests with PostgreSQL 17. `vp run test:e2e` passed all 12 Chromium tests. Formatting, lint, type checking, migration checks, and the production build also passed.
 
 | Requirement | Feature, AC, and STS | Behavior exercised | Status | Commit | Evidence | Tester | Date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| FR-11, BR-09, BR-16 | F11, AC-F11-1, STS-F11-1 | Three of five scheduled dates yield 60%. Off-schedule amounts count toward the total. The window ends yesterday. | PASS | `20cc82e` | [Unit test](../../../tests/reports.unit.test.ts), [PostgreSQL integration](../../../tests/entries.integration.test.ts), [Chromium](../../../e2e/activity-entries.spec.ts) | Codex | 2026-11-29 |
-| FR-11, BR-10, BR-11, BR-17 | F11, AC-F11-2, STS-F11-2 | The seven- and thirty-date windows respect start dates, archives, and Goal Revisions. Empty periods show “Not scheduled.” | PASS | `20cc82e` | [Unit tests](../../../tests/reports.unit.test.ts), [Chromium](../../../e2e/activity-entries.spec.ts) | Codex | 2026-11-29 |
-| FR-11, NFR-01, NFR-03 | F11, AC-F11-3, STS-F11-3 | History corrections update reports. Keyboard filters distinguish Habits and periods. Table text exposes daily amounts and completion. Anonymous and unauthorized requests cannot read private reports. | PASS | `20cc82e` | [PostgreSQL integration](../../../tests/entries.integration.test.ts), [Habit filter](../../../tests/workspace-report.test.tsx), [Chromium](../../../e2e/activity-entries.spec.ts) | Codex | 2026-11-29 |
+| FR-11, BR-09, BR-16 | F11, AC-F11-1, STS-F11-1 | Three of five scheduled dates yield 60%. Off-schedule amounts count toward the total. The window ends yesterday. | PASS | `f23deb1` | [Unit test](../../../tests/reports.unit.test.ts), [PostgreSQL integration](../../../tests/entries.integration.test.ts), [Chromium](../../../e2e/activity-entries.spec.ts) | Codex | 2026-11-29 |
+| FR-11, BR-10, BR-11, BR-17 | F11, AC-F11-2, STS-F11-2 | The seven- and thirty-date windows respect start dates, archives, and Goal Revisions. Empty periods show “Not scheduled.” | PASS | `f23deb1` | [Unit tests](../../../tests/reports.unit.test.ts), [Chromium](../../../e2e/activity-entries.spec.ts) | Codex | 2026-11-29 |
+| FR-11, NFR-01, NFR-03 | F11, AC-F11-3, STS-F11-3 | History corrections update reports. Keyboard filters distinguish Habits and periods. Table text exposes daily amounts and completion. Report requests enforce sign-in and the Participant role even when no Habit is selected. | PASS | `f23deb1` | [PostgreSQL integration](../../../tests/entries.integration.test.ts), [Habit filter](../../../tests/workspace-report.test.tsx), [Chromium](../../../e2e/activity-entries.spec.ts) | Codex | 2026-11-29 |
 
 The November 25 progress checkpoint remains unverified.
