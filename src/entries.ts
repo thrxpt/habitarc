@@ -110,6 +110,11 @@ interface HabitTrackingDates {
   archivedFrom: string | null;
 }
 
+interface HabitTimeline extends HabitTrackingDates {
+  revisions: readonly GoalSnapshot[];
+  dailyTotals: ReadonlyMap<string, number>;
+}
+
 export interface HabitHistory {
   habitId: string;
   template: ActivityTemplate;
@@ -268,10 +273,8 @@ export const calculateReportWindow = ({
   windowDays,
   revisions,
   dailyTotals,
-}: HabitTrackingDates & {
+}: HabitTimeline & {
   windowDays: ReportDays;
-  revisions: readonly GoalSnapshot[];
-  dailyTotals: ReadonlyMap<string, number>;
 }): ReportWindow => {
   const start = addCalendarDays(accountDate, -windowDays);
   const end = addCalendarDays(accountDate, -1);
@@ -321,10 +324,7 @@ export const calculateStreaks = ({
   archivedFrom,
   revisions,
   dailyTotals,
-}: HabitTrackingDates & {
-  revisions: readonly GoalSnapshot[];
-  dailyTotals: ReadonlyMap<string, number>;
-}): HabitStreaks => {
+}: HabitTimeline): HabitStreaks => {
   const sortedRevisions = [...revisions];
   // eslint-disable-next-line unicorn/no-array-sort -- The ES2022 target has no toSorted; this array is a local copy.
   sortedRevisions.sort((a, b) =>

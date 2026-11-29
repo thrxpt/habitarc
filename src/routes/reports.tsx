@@ -91,15 +91,12 @@ export const Route = createFileRoute("/reports")({
     staleReloadMode: "blocking",
     handler: async ({ deps }) => {
       const startedAt = getNavigationElapsedTime();
-      const result =
-        deps.habitId === undefined
-          ? null
-          : await getReport({
-              data: {
-                habitId: deps.habitId,
-                windowDays: deps.days ?? REPORT_PERIODS[0],
-              },
-            });
+      const result = await getReport({
+        data: {
+          habitId: deps.habitId,
+          windowDays: deps.days ?? REPORT_PERIODS[0],
+        },
+      });
       return {
         result,
         rolloverAt:

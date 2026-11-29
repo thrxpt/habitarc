@@ -1073,3 +1073,25 @@ test("AC-F11-1/3: a Participant filters a private report by keyboard and sees a 
     await pool.end();
   }
 });
+
+test("reports enforce Participant access before Habit selection", async ({
+  page,
+}) => {
+  const unavailable = page.getByRole("heading", { name: "Report unavailable" });
+  const anonymous = await page.goto("/reports");
+  await expect(unavailable).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to workspace" }).click();
+  await signIn(page, "manager@example.test");
+  const forbidden = await page.goto("/reports");
+  await expect(unavailable).toBeVisible();
+
+  expect([anonymous?.status(), forbidden?.status()]).toEqual([401, 403]);
+
+  await page.getByRole("link", { name: "Back to workspace" }).click();
+  await signOut(page);
+  await signIn(page, "reports@example.test");
+  const missingSelection = await page.goto("/reports");
+  expect(missingSelection?.status()).toBe(400);
+  await expect(unavailable).toBeVisible();
+});
