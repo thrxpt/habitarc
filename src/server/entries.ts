@@ -20,6 +20,7 @@ import {
 import { addCalendarDays } from "../calendar";
 import {
   calculateDayProgress,
+  calculateReportWindow,
   calculateStreaks,
   checkEntryDateEligibility,
   getWritableDateBounds,
@@ -27,6 +28,7 @@ import {
   validateCorrectionTarget,
   validateEntryInput,
   validateHistoryQuery,
+  validateReportQuery,
 } from "../entries";
 import type {
   ActivityEntry,
@@ -34,17 +36,18 @@ import type {
   EntryCorrectionSuccess,
   EntryFieldErrors,
   HabitHistory,
+  HabitReport,
   RecordEntrySuccess,
   TodayHabitItem,
   TodayWorkspace,
 } from "../entries";
-import type { GoalSnapshot } from "../habits";
+import type { GoalSnapshot, Habit } from "../habits";
 import type { Identity } from "../identity";
 import { MEASUREMENT_CEILINGS } from "../templates";
 import type { ActivityTemplate } from "../templates";
 import { AuthError } from "./auth-error";
 import type { Database, Transaction } from "./database";
-import { toGoalSnapshot } from "./habits";
+import { readHabitWorkspace, toGoalSnapshot } from "./habits";
 import { readMutationReceipt, saveMutationReceipt } from "./mutation-receipts";
 import type { MutationRequest } from "./mutation-receipts";
 import { activityEntry, activityTemplate, goalRevision, habit } from "./schema";
@@ -104,6 +107,47 @@ const progressForEntries = (
     startDate: tracking.startDate,
     archivedFrom: tracking.archivedFrom,
   });
+
+const readHabitTimeline = async (
+  transaction: Transaction,
+  {
+    id,
+    startDate,
+    archivedFrom,
+  }: Pick<Habit, "id" | "startDate" | "archivedFrom">,
+  accountDate: string
+) => {
+  const revisionRows = await transaction
+    .select()
+    .from(goalRevision)
+    .where(
+      and(
+        eq(goalRevision.habitId, id),
+        lte(goalRevision.effectiveFrom, accountDate)
+      )
+    );
+  const totals = await transaction
+    .select({
+      date: activityEntry.activityDate,
+      total: sum(activityEntry.amount).mapWith(Number),
+    })
+    .from(activityEntry)
+    .where(
+      and(
+        eq(activityEntry.habitId, id),
+        gte(activityEntry.activityDate, startDate),
+        lte(activityEntry.activityDate, accountDate),
+        archivedFrom === null
+          ? undefined
+          : lt(activityEntry.activityDate, archivedFrom)
+      )
+    )
+    .groupBy(activityEntry.activityDate);
+  return {
+    revisions: revisionRows.map(toGoalSnapshot),
+    dailyTotals: new Map(totals.map(({ date, total }) => [date, total])),
+  };
+};
 
 const requireOwnedHabit = async (
   transaction: Transaction,
@@ -421,27 +465,11 @@ export const createEntryService = (
             asc(activityEntry.createdAt),
             asc(activityEntry.id)
           );
-        const revisionRows = await transaction
-          .select()
-          .from(goalRevision)
-          .where(eq(goalRevision.habitId, habitId));
-        const dailyTotals = await transaction
-          .select({
-            date: activityEntry.activityDate,
-            total: sum(activityEntry.amount).mapWith(Number),
-          })
-          .from(activityEntry)
-          .where(
-            and(
-              eq(activityEntry.habitId, habitId),
-              gte(activityEntry.activityDate, row.habit.startDate),
-              lte(activityEntry.activityDate, calendar.accountDate),
-              row.habit.archivedFrom === null
-                ? undefined
-                : lt(activityEntry.activityDate, row.habit.archivedFrom)
-            )
-          )
-          .groupBy(activityEntry.activityDate);
+        const timeline = await readHabitTimeline(
+          transaction,
+          row.habit,
+          calendar.accountDate
+        );
 
         const entriesByDate = new Map<string, ActivityEntry[]>();
         for (const entry of entryRows) {
@@ -471,7 +499,6 @@ export const createEntryService = (
         for (const date of dates.slice(0, HISTORY_PAGE_DATES)) {
           displayedDates.add(date);
         }
-        const revisions = revisionRows.map(toGoalSnapshot);
         return {
           accountDate: calendar.accountDate,
           timezone: calendar.timezone,
@@ -482,22 +509,72 @@ export const createEntryService = (
           streaks: calculateStreaks({
             ...row.habit,
             accountDate: calendar.accountDate,
-            revisions,
-            dailyTotals: new Map(
-              dailyTotals.map(({ date, total }) => [date, total])
-            ),
+            ...timeline,
           }),
           refreshInMs: getAccountDateRefreshDelay(calendar),
           nextBefore,
           days: [...displayedDates].map((date) => {
             const entries = entriesByDate.get(date) ?? [];
-            const goal = resolveGoalForDate(revisions, date);
+            const goal = resolveGoalForDate(timeline.revisions, date);
             return {
               date,
               entries,
               progress: progressForEntries(date, entries, goal, row.habit),
             };
           }),
+        };
+      },
+      options.now
+    );
+
+  const getReport = async (
+    actor: Identity,
+    input: unknown
+  ): Promise<HabitReport> =>
+    await readTracking(
+      database,
+      actor,
+      async (transaction, calendar) => {
+        const query = validateReportQuery(input);
+        if (!query.ok) {
+          throw new EntryError(400, query.message);
+        }
+        const { items, accountDate, timezone } = await readHabitWorkspace(
+          transaction,
+          actor.id,
+          calendar
+        );
+        const habits = items.map(
+          ({ id, startDate, archivedFrom, template, goal }) => ({
+            id,
+            startDate,
+            archivedFrom,
+            template: { name: template.name, unit: template.unit },
+            goal: { dailyTarget: goal.dailyTarget, weekdays: goal.weekdays },
+          })
+        );
+        const selected = habits.find(({ id }) => id === query.habitId);
+        if (selected === undefined) {
+          throw new EntryError(404, "Habit not found.");
+        }
+        const timeline = await readHabitTimeline(
+          transaction,
+          selected,
+          accountDate
+        );
+        const tracking = { ...selected, ...timeline, accountDate };
+        return {
+          habit: selected,
+          habits,
+          accountDate,
+          timezone,
+          refreshInMs: getAccountDateRefreshDelay(calendar),
+          windowDays: query.windowDays,
+          window: calculateReportWindow({
+            ...tracking,
+            windowDays: query.windowDays,
+          }),
+          streaks: calculateStreaks(tracking),
         };
       },
       options.now
@@ -770,6 +847,7 @@ export const createEntryService = (
   return {
     getToday,
     getHistory,
+    getReport,
     listEntries,
     createEntry,
     updateEntry: async (actor: Identity, input: unknown) =>

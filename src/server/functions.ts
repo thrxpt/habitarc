@@ -238,26 +238,45 @@ export const getTrackingWorkspace = createServerFn({ method: "GET" })
     return await readTrackingWorkspace(actor);
   });
 
+const readParticipantHabit = async <Result extends object>(
+  read: (actor: Identity) => Promise<Result>
+) => {
+  try {
+    const actor = await authorizeParticipant();
+    const result = await read(actor);
+    return { ...result, viewer: { id: actor.id, name: actor.name } };
+  } catch (error) {
+    if (
+      (error instanceof AuthError &&
+        (error.status === 401 || error.status === 403)) ||
+      (error instanceof EntryError && error.status === 404)
+    ) {
+      setResponseStatus(error.status);
+      return null;
+    }
+    throw error;
+  }
+};
+
 export const getHistory = createServerFn({ method: "GET" })
   .middleware([applicationErrors])
   .validator((input: unknown) => input)
-  .handler(async ({ data }) => {
-    try {
-      const actor = await authorizeParticipant();
-      const history = await getEntryService().getHistory(actor, data);
-      return { history, viewer: { id: actor.id, name: actor.name } };
-    } catch (error) {
-      if (
-        (error instanceof AuthError &&
-          (error.status === 401 || error.status === 403)) ||
-        (error instanceof EntryError && error.status === 404)
-      ) {
-        setResponseStatus(error.status);
-        return null;
-      }
-      throw error;
-    }
-  });
+  .handler(
+    async ({ data }) =>
+      await readParticipantHabit(async (actor) => ({
+        history: await getEntryService().getHistory(actor, data),
+      }))
+  );
+
+export const getReport = createServerFn({ method: "GET" })
+  .middleware([applicationErrors])
+  .validator((input: unknown) => input)
+  .handler(
+    async ({ data }) =>
+      await readParticipantHabit(async (actor) => ({
+        report: await getEntryService().getReport(actor, data),
+      }))
+  );
 
 const entryWrite = async <Result>(
   write: (actor: Identity) => Promise<Result>

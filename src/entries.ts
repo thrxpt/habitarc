@@ -1,5 +1,5 @@
 import { addCalendarDays, getIsoWeekday, isValidIsoDate } from "./calendar";
-import type { GoalSnapshot } from "./habits";
+import type { GoalSnapshot, ReportHabit } from "./habits";
 import { parseRequestKey } from "./mutation-request";
 import { MEASUREMENT_CEILINGS } from "./templates";
 import type { ActivityTemplate } from "./templates";
@@ -110,6 +110,11 @@ interface HabitTrackingDates {
   archivedFrom: string | null;
 }
 
+interface HabitTimeline extends HabitTrackingDates {
+  revisions: readonly GoalSnapshot[];
+  dailyTotals: ReadonlyMap<string, number>;
+}
+
 export interface HabitHistory {
   habitId: string;
   template: ActivityTemplate;
@@ -121,6 +126,30 @@ export interface HabitHistory {
   refreshInMs: number;
   days: HistoryDay[];
   nextBefore: string | null;
+}
+
+export const REPORT_PERIODS = [7, 30] as const;
+export type ReportDays = (typeof REPORT_PERIODS)[number];
+
+interface ReportWindow {
+  start: string;
+  end: string;
+  activityTotal: number;
+  scheduledDates: number;
+  completedDates: number;
+  completionRate: number | null;
+  days: Omit<HistoryDay, "entries">[];
+}
+
+export interface HabitReport {
+  habit: ReportHabit;
+  habits: ReportHabit[];
+  accountDate: string;
+  timezone: string;
+  refreshInMs: number;
+  windowDays: ReportDays;
+  window: ReportWindow;
+  streaks: HabitStreaks;
 }
 
 export const getWritableDateBounds = ({
@@ -237,16 +266,65 @@ export const calculateDayProgress = ({
   };
 };
 
+export const calculateReportWindow = ({
+  accountDate,
+  startDate,
+  archivedFrom,
+  windowDays,
+  revisions,
+  dailyTotals,
+}: HabitTimeline & {
+  windowDays: ReportDays;
+}): ReportWindow => {
+  const start = addCalendarDays(accountDate, -windowDays);
+  const end = addCalendarDays(accountDate, -1);
+  const firstDate = start < startDate ? startDate : start;
+  const lastDate =
+    archivedFrom !== null && archivedFrom <= end
+      ? addCalendarDays(archivedFrom, -1)
+      : end;
+  const days: ReportWindow["days"] = [];
+  let activityTotal = 0;
+  let scheduledDates = 0;
+  let completedDates = 0;
+
+  for (
+    let date = firstDate;
+    date <= lastDate;
+    date = addCalendarDays(date, 1)
+  ) {
+    const progress = calculateDayProgress({
+      date,
+      startDate,
+      archivedFrom,
+      goal: resolveGoalForDate(revisions, date),
+      dailyTotal: dailyTotals.get(date) ?? 0,
+    });
+    days.push({ date, progress });
+    activityTotal += progress.dailyTotal;
+    scheduledDates += Number(progress.scheduled);
+    completedDates += Number(progress.completed);
+  }
+
+  return {
+    start,
+    end,
+    activityTotal,
+    scheduledDates,
+    completedDates,
+    completionRate:
+      scheduledDates === 0 ? null : completedDates / scheduledDates,
+    days,
+  };
+};
+
 export const calculateStreaks = ({
   startDate,
   accountDate,
   archivedFrom,
   revisions,
   dailyTotals,
-}: HabitTrackingDates & {
-  revisions: readonly GoalSnapshot[];
-  dailyTotals: ReadonlyMap<string, number>;
-}): HabitStreaks => {
+}: HabitTimeline): HabitStreaks => {
   const sortedRevisions = [...revisions];
   // eslint-disable-next-line unicorn/no-array-sort -- The ES2022 target has no toSorted; this array is a local copy.
   sortedRevisions.sort((a, b) =>
@@ -444,4 +522,23 @@ export const validateHistoryQuery = (
     return { ok: false, message: "Enter a valid history date." };
   }
   return { ok: true, habitId: habitId.value, before };
+};
+
+export const isReportDays = (value: unknown): value is ReportDays =>
+  REPORT_PERIODS.some((days) => days === value);
+
+export const validateReportQuery = (
+  input: unknown
+):
+  | { ok: true; habitId: string; windowDays: ReportDays }
+  | { ok: false; message: string } => {
+  const habitId = validateHabitIdField(readField(input, "habitId"));
+  if (!habitId.ok) {
+    return { ok: false, message: habitId.error };
+  }
+  const windowDays = readField(input, "windowDays");
+  if (!isReportDays(windowDays)) {
+    return { ok: false, message: "Choose a period of 7 or 30 dates." };
+  }
+  return { ok: true, habitId: habitId.value, windowDays };
 };

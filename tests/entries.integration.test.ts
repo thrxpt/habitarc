@@ -1083,6 +1083,106 @@ test("AC-F06-1: history shows dated scheduled and off-schedule amounts, with old
 
 const historyMondayNoon = () => new Date("2026-11-16T12:00:00+07:00");
 
+test("AC-F11-1/3: an owned report reflects persisted corrections and keeps measurements per Habit", async () => {
+  let instant = new Date("2026-11-09T12:00:00+07:00");
+  const now = () => instant;
+  const organizer = createHabitService(database, { now });
+  const activity = createEntryService(database, { now });
+  const reader = createEntryService(otherDatabase, { now });
+  const study = await createStudyTemplate();
+  const counts = await createCountTemplate();
+  const { habit: studyHabit } = await organizer.createHabit(participantA, {
+    templateId: study.id,
+    templateVersion: study.version,
+    dailyTarget: 40,
+    weekdays: [1, 2, 3, 4, 5],
+  });
+  const { habit: countHabit } = await organizer.createHabit(participantA, {
+    templateId: counts.id,
+    templateVersion: counts.version,
+    dailyTarget: 100,
+    weekdays: [7],
+  });
+  const log = async (habitId: string, activityDate: string, amount: number) =>
+    await activity.createEntry(participantA, {
+      habitId,
+      activityDate,
+      amount,
+      requestKey: randomUUID(),
+    });
+
+  await log(studyHabit.id, "2026-11-09", 40);
+  instant = new Date("2026-11-15T17:00:00Z");
+  await log(studyHabit.id, "2026-11-10", 20);
+  await log(studyHabit.id, "2026-11-10", 20);
+  await log(studyHabit.id, "2026-11-11", 15);
+  const { entry } = await log(studyHabit.id, "2026-11-12", 45);
+  await log(studyHabit.id, "2026-11-15", 30);
+  await log(studyHabit.id, "2026-11-16", 42);
+  await log(countHabit.id, "2026-11-15", 900);
+
+  const query = { habitId: studyHabit.id, windowDays: 7 };
+  await expect(reader.getReport(participantA, query)).resolves.toMatchObject({
+    accountDate: "2026-11-16",
+    timezone: "Asia/Bangkok",
+    habit: {
+      id: studyHabit.id,
+      template: { unit: "minutes" },
+      goal: { dailyTarget: 40, weekdays: [1, 2, 3, 4, 5] },
+    },
+    window: {
+      activityTotal: 170,
+      scheduledDates: 5,
+      completedDates: 3,
+      completionRate: 0.6,
+    },
+  });
+  await expect(
+    reader.getReport(participantA, { habitId: countHabit.id, windowDays: 30 })
+  ).resolves.toMatchObject({
+    habit: {
+      id: countHabit.id,
+      template: { unit: "counts" },
+      goal: { dailyTarget: 100, weekdays: [7] },
+    },
+    window: { activityTotal: 900, scheduledDates: 1, completedDates: 1 },
+  });
+
+  await activity.updateEntry(participantA, {
+    habitId: studyHabit.id,
+    entryId: entry.id,
+    expectedVersion: entry.version,
+    activityDate: "2026-11-16",
+    amount: 45,
+    requestKey: randomUUID(),
+  });
+  const report = await reader.getReport(participantA, query);
+  const history = await reader.getHistory(participantA, {
+    habitId: studyHabit.id,
+  });
+  expect(report.window).toMatchObject({
+    activityTotal: 125,
+    scheduledDates: 5,
+    completedDates: 2,
+    completionRate: 0.4,
+  });
+  expect(report.streaks).toEqual(history.streaks);
+  expect(
+    report.window.days.find(({ date }) => date === "2026-11-12")?.progress
+  ).toEqual(history.days.find(({ date }) => date === "2026-11-12")?.progress);
+  expect(history.days[0]?.progress.dailyTotal).toBe(87);
+
+  await expect(reader.getReport(participantB, query)).rejects.toMatchObject({
+    status: 404,
+  });
+  await expect(reader.getReport(managerM, query)).rejects.toMatchObject({
+    status: 403,
+  });
+  await expect(
+    reader.getReport(participantA, { ...query, windowDays: 8 })
+  ).rejects.toMatchObject({ status: 400 });
+});
+
 test("AC-F09-2/3: Habit History derives Streaks across account midnight, Goal Revisions, and eligible corrections", async () => {
   let instant = new Date("2026-11-13T12:00:00+07:00");
   const now = () => instant;
