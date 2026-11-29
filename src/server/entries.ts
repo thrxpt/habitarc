@@ -47,7 +47,7 @@ import { MEASUREMENT_CEILINGS } from "../templates";
 import type { ActivityTemplate } from "../templates";
 import { AuthError } from "./auth-error";
 import type { Database, Transaction } from "./database";
-import { toGoalSnapshot } from "./habits";
+import { readHabitWorkspace, toGoalSnapshot } from "./habits";
 import { readMutationReceipt, saveMutationReceipt } from "./mutation-receipts";
 import type { MutationRequest } from "./mutation-receipts";
 import { activityEntry, activityTemplate, goalRevision, habit } from "./schema";
@@ -539,26 +539,24 @@ export const createEntryService = (
         if (!query.ok) {
           throw new EntryError(400, query.message);
         }
-        const habits = await transaction
-          .select({
-            id: habit.id,
-            name: activityTemplate.name,
-            unit: activityTemplate.unit,
-            startDate: habit.startDate,
-            archivedFrom: habit.archivedFrom,
+        const { items, accountDate, timezone } = await readHabitWorkspace(
+          transaction,
+          actor.id,
+          calendar
+        );
+        const habits = items.map(
+          ({ id, startDate, archivedFrom, template, goal }) => ({
+            id,
+            startDate,
+            archivedFrom,
+            template: { name: template.name, unit: template.unit },
+            goal: { dailyTarget: goal.dailyTarget, weekdays: goal.weekdays },
           })
-          .from(habit)
-          .innerJoin(
-            activityTemplate,
-            eq(activityTemplate.id, habit.templateId)
-          )
-          .where(eq(habit.participantId, actor.id))
-          .orderBy(asc(habit.startDate), asc(habit.id));
+        );
         const selected = habits.find(({ id }) => id === query.habitId);
         if (selected === undefined) {
           throw new EntryError(404, "Habit not found.");
         }
-        const { accountDate, timezone } = calendar;
         const timeline = await readHabitTimeline(
           transaction,
           selected,

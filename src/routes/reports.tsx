@@ -33,7 +33,7 @@ const ReportPage = () => {
   ) {
     return <ReportUnavailable />;
   }
-  const { report } = result;
+  const { report, viewer } = result;
 
   return (
     <AccountShell
@@ -61,8 +61,11 @@ const ReportPage = () => {
         </Link>
       </nav>
       <PageHeading className="[overflow-wrap:anywhere]">
-        {report.habit.name} progress report
+        {report.habit.template.name} progress report
       </PageHeading>
+      <p className="text-muted-foreground mb-2 text-sm">
+        Signed in as {viewer.name}
+      </p>
       <ReportPanel
         key={`${report.habit.id}:${report.windowDays}`}
         report={report}

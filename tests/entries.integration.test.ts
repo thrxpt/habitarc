@@ -1125,7 +1125,11 @@ test("AC-F11-1/3: an owned report reflects persisted corrections and keeps measu
   await expect(reader.getReport(participantA, query)).resolves.toMatchObject({
     accountDate: "2026-11-16",
     timezone: "Asia/Bangkok",
-    habit: { id: studyHabit.id, unit: "minutes" },
+    habit: {
+      id: studyHabit.id,
+      template: { unit: "minutes" },
+      goal: { dailyTarget: 40, weekdays: [1, 2, 3, 4, 5] },
+    },
     window: {
       activityTotal: 170,
       scheduledDates: 5,
@@ -1136,7 +1140,11 @@ test("AC-F11-1/3: an owned report reflects persisted corrections and keeps measu
   await expect(
     reader.getReport(participantA, { habitId: countHabit.id, windowDays: 30 })
   ).resolves.toMatchObject({
-    habit: { id: countHabit.id, unit: "counts" },
+    habit: {
+      id: countHabit.id,
+      template: { unit: "counts" },
+      goal: { dailyTarget: 100, weekdays: [7] },
+    },
     window: { activityTotal: 900, scheduledDates: 1, completedDates: 1 },
   });
 

@@ -983,6 +983,9 @@ test("AC-F11-1/3: a Participant filters a private report by keyboard and sees a 
     await reportLink.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveTitle("Progress reports · Habitarc");
+    await expect(
+      page.getByText("Signed in as Report Participant", { exact: true })
+    ).toBeVisible();
 
     const period = page.getByRole("region", { name: "Period totals" });
     const daily = page.getByRole("table", { name: "Daily activity" });

@@ -3,6 +3,8 @@ import { Field, FieldGroup, FieldLabel } from "#components/ui/field.tsx";
 
 import { REPORT_PERIODS } from "../entries";
 import type { HabitReport } from "../entries";
+import { formatHabitReportLabels } from "../habits";
+import type { MeasurementUnit } from "../templates";
 import { LifetimeStreaks } from "./lifetime-streaks";
 
 const selectClassName =
@@ -12,24 +14,6 @@ const completionPercent = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 1,
 });
-
-const reportHabitOptions = ({ habits, accountDate }: HabitReport) => {
-  const idsByLabel = new Map<string, string[]>();
-  for (const { id, name, unit, startDate, archivedFrom } of habits) {
-    const archived = archivedFrom !== null && archivedFrom <= accountDate;
-    const label = `${name} · ${unit} · started ${startDate}${archived ? " (archived)" : ""}`;
-    const ids = idsByLabel.get(label) ?? [];
-    ids.push(id);
-    idsByLabel.set(label, ids);
-  }
-  return [...idsByLabel].flatMap(([label, ids]) =>
-    ids.map((id, index) => ({
-      id,
-      label:
-        ids.length === 1 ? label : `${label} (${index + 1} of ${ids.length})`,
-    }))
-  );
-};
 
 const ReportFilters = ({ report }: { report: HabitReport }) => (
   <form
@@ -47,11 +31,14 @@ const ReportFilters = ({ report }: { report: HabitReport }) => (
           id="report-habit"
           name="habitId"
         >
-          {reportHabitOptions(report).map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
+          {Array.from(
+            formatHabitReportLabels(report.habits, report.accountDate),
+            ([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            )
+          )}
         </select>
       </Field>
       <Field className="min-w-0">
@@ -86,7 +73,7 @@ const DailyActivity = ({
   unit,
 }: {
   days: HabitReport["window"]["days"];
-  unit: HabitReport["habit"]["unit"];
+  unit: MeasurementUnit;
 }) => {
   if (days.length === 0) {
     return (
@@ -164,6 +151,7 @@ const DailyActivity = ({
 
 export const ReportPanel = ({ report }: { report: HabitReport }) => {
   const { window, habit } = report;
+  const { unit } = habit.template;
 
   return (
     <div className="max-w-2xl">
@@ -186,7 +174,7 @@ export const ReportPanel = ({ report }: { report: HabitReport }) => {
           <div>
             <dt className="text-muted-foreground text-sm">Recorded activity</dt>
             <dd className="font-semibold tabular-nums">
-              {window.activityTotal.toLocaleString("en-US")} {habit.unit}
+              {window.activityTotal.toLocaleString("en-US")} {unit}
             </dd>
           </div>
           <div>
@@ -206,7 +194,7 @@ export const ReportPanel = ({ report }: { report: HabitReport }) => {
         </dl>
       </section>
       <LifetimeStreaks streaks={report.streaks} />
-      <DailyActivity days={window.days} unit={habit.unit} />
+      <DailyActivity days={window.days} unit={unit} />
     </div>
   );
 };

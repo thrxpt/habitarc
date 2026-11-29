@@ -1,5 +1,5 @@
 import { addCalendarDays, getIsoWeekday, isValidIsoDate } from "./calendar";
-import type { GoalSnapshot, Habit } from "./habits";
+import type { GoalSnapshot, ReportHabit } from "./habits";
 import { parseRequestKey } from "./mutation-request";
 import { MEASUREMENT_CEILINGS } from "./templates";
 import type { ActivityTemplate } from "./templates";
@@ -135,9 +135,6 @@ interface ReportWindow {
   completionRate: number | null;
   days: Omit<HistoryDay, "entries">[];
 }
-
-type ReportHabit = Pick<Habit, "id" | "startDate" | "archivedFrom"> &
-  Pick<ActivityTemplate, "name" | "unit">;
 
 export interface HabitReport {
   habit: ReportHabit;

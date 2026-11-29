@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { Client } from "pg";
 
-import { e2eDatabaseURL, e2ePassword, resetE2ERateLimits } from "./accounts";
+import { e2ePassword, resetE2ERateLimits } from "./accounts";
 
 test.beforeEach(resetE2ERateLimits);
 
@@ -223,16 +222,6 @@ test("template maintenance persists and archiving preserves existing Habit activ
 }) => {
   const name = "Template Lifecycle E2E";
   const editedName = "Retired Study E2E";
-  // The browser suite shares a loopback IP. Give this journey its own sign-in budget.
-  const database = new Client({
-    connectionString: e2eDatabaseURL().toString(),
-  });
-  await database.connect();
-  try {
-    await database.query('DELETE FROM "rateLimit"');
-  } finally {
-    await database.end();
-  }
   const participantContext = await browser.newContext();
   try {
     await page.goto("/");

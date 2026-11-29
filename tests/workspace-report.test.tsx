@@ -10,8 +10,8 @@ import type { HabitReport } from "../src/entries";
 test("the report picker distinguishes Habits with the same name and start date", () => {
   const selected: HabitReport["habit"] = {
     id: "reading",
-    name: "Practice",
-    unit: "minutes",
+    template: { name: "Practice", unit: "minutes" },
+    goal: { dailyTarget: 40, weekdays: [1] },
     startDate: "2026-11-16",
     archivedFrom: null,
   };
@@ -19,8 +19,18 @@ test("the report picker distinguishes Habits with the same name and start date",
     habit: selected,
     habits: [
       selected,
-      { ...selected, id: "problems", unit: "counts" },
-      { ...selected, id: "spelling" },
+      {
+        ...selected,
+        id: "problems",
+        template: { ...selected.template, unit: "counts" },
+        goal: { ...selected.goal, dailyTarget: 100 },
+      },
+      {
+        ...selected,
+        id: "spelling",
+        goal: { ...selected.goal, weekdays: [3] },
+      },
+      { ...selected, id: "rereading" },
     ],
     accountDate: "2026-11-16",
     timezone: "Asia/Bangkok",
@@ -43,18 +53,23 @@ test("the report picker distinguishes Habits with the same name and start date",
   const options = within(screen.getByRole("combobox", { name: "Habit" }));
   expect(
     options.getByRole("option", {
-      name: "Practice · minutes · started 2026-11-16 (1 of 2)",
+      name: "Practice · Target 40 minutes · Monday · Started 2026-11-16 (1 of 2)",
       selected: true,
     })
   ).toHaveValue("reading");
   expect(
     options.getByRole("option", {
-      name: "Practice · minutes · started 2026-11-16 (2 of 2)",
+      name: "Practice · Target 40 minutes · Wednesday · Started 2026-11-16",
     })
   ).toHaveValue("spelling");
   expect(
     options.getByRole("option", {
-      name: "Practice · counts · started 2026-11-16",
+      name: "Practice · Target 100 counts · Monday · Started 2026-11-16",
     })
   ).toHaveValue("problems");
+  expect(
+    options.getByRole("option", {
+      name: "Practice · Target 40 minutes · Monday · Started 2026-11-16 (2 of 2)",
+    })
+  ).toHaveValue("rereading");
 });
