@@ -15,7 +15,7 @@ import {
 const ReportUnavailable = () => (
   <main className="compact:px-6 compact:py-10 mx-auto max-w-[1240px] px-12 py-16">
     <PageHeading>Report unavailable</PageHeading>
-    <Link to="/" className="underline">
+    <Link to="/" className="inline-flex min-h-6 items-center py-0.5 underline">
       Back to workspace
     </Link>
   </main>
@@ -46,16 +46,23 @@ const ReportPage = () => {
         aria-label="Report navigation"
         className="mb-6 flex flex-wrap gap-x-4 gap-y-2 text-sm"
       >
-        <Link to="/" className="underline">
+        <Link
+          to="/"
+          className="inline-flex min-h-6 items-center py-0.5 underline"
+        >
           Back to workspace
         </Link>
-        <Link to="/" hash="today-heading" className="underline">
+        <Link
+          to="/"
+          hash="today-heading"
+          className="inline-flex min-h-6 items-center py-0.5 underline"
+        >
           View today
         </Link>
         <Link
           to="/habits/$habitId/history"
           params={{ habitId: report.habit.id }}
-          className="underline"
+          className="inline-flex min-h-6 items-center py-0.5 underline"
         >
           View history
         </Link>

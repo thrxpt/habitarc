@@ -69,7 +69,10 @@ test("fields show native validation after interaction and clear it when correcte
   await user.type(email, "invalid-email");
   await user.tab();
   expect(email).toHaveAttribute("aria-invalid", "true");
-  expect(email.closest("fieldset")).toHaveAttribute("data-invalid", "true");
+  expect(email.closest('[data-slot="field"]')).toHaveAttribute(
+    "data-invalid",
+    "true"
+  );
   expect(password).toHaveAttribute("aria-invalid", "false");
   await user.tab();
   expect(password).toHaveAttribute("aria-invalid", "true");

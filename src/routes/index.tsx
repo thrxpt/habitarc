@@ -217,7 +217,9 @@ export const Route = createFileRoute("/")({
     <main className="compact:pt-10 compact:pb-14 flex-1 pt-16 pb-20">
       <PageHeading>We couldn’t load your workspace</PageHeading>
       <p>Please try again in a moment.</p>
-      <a href="/">Reload Habitarc</a>
+      <a href="/" className="inline-flex min-h-6 items-center py-0.5 underline">
+        Reload Habitarc
+      </a>
     </main>
   ),
 });

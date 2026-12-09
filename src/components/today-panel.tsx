@@ -320,7 +320,7 @@ const TodayHabitCard = ({
   return (
     <li id={`today-habit-${habit.id}`} className="py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h4 className="text-lg font-[650]">{template.name}</h4>
+        <h4 className="text-lg font-[650] wrap-anywhere">{template.name}</h4>
         <span className="text-muted-foreground text-sm">
           {formatTemplateRange(template)}
         </span>

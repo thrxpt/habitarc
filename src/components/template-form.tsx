@@ -226,7 +226,7 @@ export const TemplateForm = ({
                 ? undefined
                 : fieldErrorId("description")
             }
-            className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 min-h-24 w-full min-w-0 rounded-lg border px-2.5 py-2 text-base transition-colors outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 md:text-sm"
+            className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-ring disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 min-h-24 w-full min-w-0 rounded-lg border px-2.5 py-2 text-base transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 md:text-sm"
             onChange={(event) => {
               const { value } = event.currentTarget;
               setFields((previous) => ({ ...previous, description: value }));
@@ -256,7 +256,7 @@ export const TemplateForm = ({
                 ? unitHintId
                 : `${fieldErrorId("unit")} ${unitHintId}`
             }
-            className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 h-12 w-full min-w-0 rounded-lg border px-2.5 py-1 text-base transition-colors outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 md:text-sm"
+            className="border-input bg-card focus-visible:border-ring focus-visible:outline-ring disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 h-auto min-h-12 w-full min-w-0 rounded-lg border px-2.5 py-2 text-base transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 md:text-sm"
             onChange={(event) => {
               const selected = event.currentTarget.value;
               if (isMeasurementUnit(selected)) {

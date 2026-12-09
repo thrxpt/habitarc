@@ -13,6 +13,7 @@ import {
 } from "#components/ui/field.tsx";
 import { Input } from "#components/ui/input.tsx";
 
+import { validateEntryInput } from "../entries";
 import type {
   ActivityEntry,
   EntryCorrectionResponse,
@@ -96,11 +97,24 @@ const EntryCorrectionForm = ({
       const amount =
         typeof value === "string" ? parseWholeNumberInput(value) : undefined;
       const date = form.get("activityDate");
-      if (amount === undefined || typeof date !== "string") {
-        setFieldErrors({ amount: "Enter a whole number." });
+      const validation = validateEntryInput(
+        {
+          habitId: entry.habitId,
+          activityDate: typeof date === "string" ? date : undefined,
+          amount,
+          requestKey,
+        },
+        template
+      );
+      if (!validation.ok) {
+        setFieldErrors(validation.fieldErrors);
         return;
       }
-      draft = { ...target, activityDate: date, amount };
+      draft = {
+        ...target,
+        activityDate: validation.value.activityDate,
+        amount: validation.value.amount,
+      };
     }
 
     setPending(true);
@@ -137,6 +151,7 @@ const EntryCorrectionForm = ({
     <form
       className="bg-card mt-3 rounded-lg border p-4"
       method="post"
+      noValidate
       aria-busy={pending}
       onSubmit={(event) => {
         void submit(event);
