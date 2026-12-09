@@ -66,7 +66,6 @@ const fieldVariants = cva(
   }
 );
 
-// Use a non-fieldset container for single labeled fields so only true control groups use fieldset/legend.
 const Field = ({
   className,
   orientation = "vertical",

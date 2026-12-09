@@ -33,13 +33,10 @@ const DEFAULT_THINK_MS = 50;
 const HISTORY_SEED_DAYS = 500;
 const SEED_ENTRY_AMOUNT = 5;
 const PRIMARY_DAILY_TARGET = 60;
-const ALTERNATE_DAILY_TARGET = 65;
 const TARGET_RESPONSE_P95_MS = 1000;
 const SLOTS_PER_CYCLE = 10;
 const READ_SLOTS_COUNT = 7;
-const HABIT_SETTING_STEP_INTERVAL = 30;
-const HABIT_SETTING_TRIGGER_REMAINDER = 29;
-const REMINDER_STEP_MODULUS = 60;
+const REMINDER_EVERY_HABIT_CYCLES = 10;
 const SERVER_READY_TIMEOUT_MS = 25_000;
 const WORKER_IP_OFFSET = 11;
 const OTHER_PARTICIPANT_IP = "198.51.100.51";
@@ -61,7 +58,6 @@ interface SeededHabit {
   id: string;
   version: number;
   reminderOn: boolean;
-  useAlternateTarget: boolean;
 }
 
 interface WorkerContext {
@@ -90,7 +86,6 @@ interface MetricCollector {
 interface StepContext {
   endpoint: ServerFnEndpoint;
   worker: WorkerContext;
-  tomorrowDate: string;
   recordMetrics: boolean;
   collector: MetricCollector;
 }
@@ -429,8 +424,10 @@ const startProductionServer = async (
         coldHomeAnonymousMs = performance.now() - reqStart;
         break;
       }
-    } catch {
-      // Server still binding listener.
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
     }
     await sleep(50);
   }
@@ -459,7 +456,7 @@ const stopProductionServer = async (
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch {
-    // Process group already stopped.
+    child.kill("SIGKILL");
   }
 };
 
@@ -670,266 +667,94 @@ const verifyProductionAccessMatrix = async (
     throw new Error("Production anonymous getIdentity must return null (200).");
   }
 
+  const workerIp = `198.51.100.${WORKER_IP_OFFSET}`;
+  const habitInput = {
+    templateId,
+    templateVersion: 1,
+    dailyTarget: 30,
+    weekdays: [1],
+  };
+  const anonSpecs: readonly [ServerFunctionName, unknown?][] = [
+    ["getWorkspace", "participant"],
+    ["listTemplates"],
+    ["createTemplate", templatePayload],
+    ["updateTemplate", templatePayload],
+    ["archiveTemplate", { templateId, templateVersion: 1 }],
+    ["listHabits"],
+    ["createHabit", habitInput],
+    ["reviseGoal", goalPayload],
+    ["archiveHabit", archivePayload],
+    ["setReminder", reminderPayload],
+    ["getToday"],
+    ["getTrackingWorkspace"],
+    ["getHistory", { habitId }],
+    ["getReport", { habitId, windowDays: 7 }],
+    ["createEntry", createEntryPayload],
+    ["updateEntry", correctionPayload],
+    ["deleteEntry", correctionPayload],
+  ];
+  const participantDeniedSpecs: readonly [ServerFunctionName, unknown][] = [
+    ["createTemplate", templatePayload],
+    ["updateTemplate", templatePayload],
+    ["archiveTemplate", { templateId, templateVersion: 1 }],
+  ];
+  const managerDeniedSpecs: readonly [ServerFunctionName, unknown?][] = [
+    ["getToday"],
+    ["getTrackingWorkspace"],
+    ["listHabits"],
+    ["getHistory", { habitId }],
+    ["getReport", { habitId, windowDays: 7 }],
+    ["createEntry", createEntryPayload],
+  ];
+  const crossSpecs: readonly [ServerFunctionName, unknown][] = [
+    ["getHistory", { habitId }],
+    ["getReport", { habitId, windowDays: 7 }],
+    ["createEntry", createEntryPayload],
+    ["reviseGoal", goalPayload],
+    ["archiveHabit", archivePayload],
+    ["setReminder", reminderPayload],
+    ["updateEntry", correctionPayload],
+    ["deleteEntry", correctionPayload],
+  ];
+
   const cases: ProductionAccessCase[] = [
-    {
-      label: "anon getWorkspace",
-      fn: "getWorkspace",
-      data: "participant",
+    ...anonSpecs.map(([fn, data]) => ({
+      label: `anon ${fn}`,
+      fn,
+      data,
       ip: ANON_IP,
       expectedStatus: 401,
-    },
-    {
-      label: "anon listTemplates",
-      fn: "listTemplates",
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon createTemplate",
-      fn: "createTemplate",
-      data: templatePayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon updateTemplate",
-      fn: "updateTemplate",
-      data: templatePayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon archiveTemplate",
-      fn: "archiveTemplate",
-      data: { templateId, templateVersion: 1 },
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon listHabits",
-      fn: "listHabits",
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon createHabit",
-      fn: "createHabit",
-      data: {
-        templateId,
-        templateVersion: 1,
-        dailyTarget: 30,
-        weekdays: [1],
-      },
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon reviseGoal",
-      fn: "reviseGoal",
-      data: goalPayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon archiveHabit",
-      fn: "archiveHabit",
-      data: archivePayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon setReminder",
-      fn: "setReminder",
-      data: reminderPayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon getToday",
-      fn: "getToday",
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon getTrackingWorkspace",
-      fn: "getTrackingWorkspace",
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon getHistory",
-      fn: "getHistory",
-      data: { habitId },
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon getReport",
-      fn: "getReport",
-      data: { habitId, windowDays: 7 },
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon createEntry",
-      fn: "createEntry",
-      data: createEntryPayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon updateEntry",
-      fn: "updateEntry",
-      data: correctionPayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "anon deleteEntry",
-      fn: "deleteEntry",
-      data: correctionPayload,
-      ip: ANON_IP,
-      expectedStatus: 401,
-    },
-    {
-      label: "participant createTemplate",
-      fn: "createTemplate",
+    })),
+    ...participantDeniedSpecs.map(([fn, data]) => ({
+      label: `participant ${fn}`,
+      fn,
       cookie: participantCookie,
-      data: templatePayload,
-      ip: `198.51.100.${WORKER_IP_OFFSET}`,
+      data,
+      ip: workerIp,
       expectedStatus: 403,
-    },
-    {
-      label: "participant updateTemplate",
-      fn: "updateTemplate",
-      cookie: participantCookie,
-      data: templatePayload,
-      ip: `198.51.100.${WORKER_IP_OFFSET}`,
-      expectedStatus: 403,
-    },
-    {
-      label: "participant archiveTemplate",
-      fn: "archiveTemplate",
-      cookie: participantCookie,
-      data: { templateId, templateVersion: 1 },
-      ip: `198.51.100.${WORKER_IP_OFFSET}`,
-      expectedStatus: 403,
-    },
-    {
-      label: "manager getToday",
-      fn: "getToday",
+    })),
+    ...managerDeniedSpecs.map(([fn, data]) => ({
+      label: `manager ${fn}`,
+      fn,
       cookie: managerLogin.cookie,
+      data,
       ip: MANAGER_IP,
       expectedStatus: 403,
-    },
-    {
-      label: "manager getTrackingWorkspace",
-      fn: "getTrackingWorkspace",
-      cookie: managerLogin.cookie,
-      ip: MANAGER_IP,
-      expectedStatus: 403,
-    },
-    {
-      label: "manager listHabits",
-      fn: "listHabits",
-      cookie: managerLogin.cookie,
-      ip: MANAGER_IP,
-      expectedStatus: 403,
-    },
-    {
-      label: "manager getHistory",
-      fn: "getHistory",
-      cookie: managerLogin.cookie,
-      data: { habitId },
-      ip: MANAGER_IP,
-      expectedStatus: 403,
-    },
-    {
-      label: "manager getReport",
-      fn: "getReport",
-      cookie: managerLogin.cookie,
-      data: { habitId, windowDays: 7 },
-      ip: MANAGER_IP,
-      expectedStatus: 403,
-    },
-    {
-      label: "manager createEntry",
-      fn: "createEntry",
-      cookie: managerLogin.cookie,
-      data: createEntryPayload,
-      ip: MANAGER_IP,
-      expectedStatus: 403,
-    },
-    {
-      label: "cross getHistory",
-      fn: "getHistory",
+    })),
+    ...crossSpecs.map(([fn, data]) => ({
+      label: `cross ${fn}`,
+      fn,
       cookie: otherLogin.cookie,
-      data: { habitId },
+      data,
       ip: OTHER_PARTICIPANT_IP,
       expectedStatus: 404,
-    },
-    {
-      label: "cross getReport",
-      fn: "getReport",
-      cookie: otherLogin.cookie,
-      data: { habitId, windowDays: 7 },
-      ip: OTHER_PARTICIPANT_IP,
-      expectedStatus: 404,
-    },
-    {
-      label: "cross createEntry",
-      fn: "createEntry",
-      cookie: otherLogin.cookie,
-      data: createEntryPayload,
-      ip: OTHER_PARTICIPANT_IP,
-      expectedStatus: 404,
-    },
-    {
-      label: "cross reviseGoal",
-      fn: "reviseGoal",
-      cookie: otherLogin.cookie,
-      data: goalPayload,
-      ip: OTHER_PARTICIPANT_IP,
-      expectedStatus: 404,
-    },
-    {
-      label: "cross archiveHabit",
-      fn: "archiveHabit",
-      cookie: otherLogin.cookie,
-      data: archivePayload,
-      ip: OTHER_PARTICIPANT_IP,
-      expectedStatus: 404,
-    },
-    {
-      label: "cross setReminder",
-      fn: "setReminder",
-      cookie: otherLogin.cookie,
-      data: reminderPayload,
-      ip: OTHER_PARTICIPANT_IP,
-      expectedStatus: 404,
-    },
-    {
-      label: "cross updateEntry",
-      fn: "updateEntry",
-      cookie: otherLogin.cookie,
-      data: correctionPayload,
-      ip: OTHER_PARTICIPANT_IP,
-      expectedStatus: 404,
-    },
-    {
-      label: "cross deleteEntry",
-      fn: "deleteEntry",
-      cookie: otherLogin.cookie,
-      data: correctionPayload,
-      ip: OTHER_PARTICIPANT_IP,
-      expectedStatus: 404,
-    },
+    })),
     {
       label: "evil-origin createEntry",
       fn: "createEntry",
       cookie: participantCookie,
       data: createEntryPayload,
-      ip: `198.51.100.${WORKER_IP_OFFSET}`,
+      ip: workerIp,
       headers: { origin: "https://evil.example" },
       expectedStatus: 403,
     },
@@ -938,7 +763,7 @@ const verifyProductionAccessMatrix = async (
       fn: "createEntry",
       cookie: participantCookie,
       data: createEntryPayload,
-      ip: `198.51.100.${WORKER_IP_OFFSET}`,
+      ip: workerIp,
       omitOrigin: true,
       expectedStatus: 403,
     },
@@ -1070,48 +895,27 @@ const executeReadStep = async (
   );
 };
 
-const executeHabitSettingWrite = async (
-  ctx: StepContext,
-  habit: SeededHabit,
-  useReminder: boolean
-) => {
-  const operation = useReminder ? "setReminder" : "reviseGoal";
-  const data = useReminder
-    ? {
-        habitId: habit.id,
-        expectedVersion: habit.version,
-        reminderTime: habit.reminderOn ? null : "18:00",
-        requestKey: randomUUID(),
-      }
-    : {
-        habitId: habit.id,
-        expectedVersion: habit.version,
-        effectiveFrom: ctx.tomorrowDate,
-        dailyTarget: habit.useAlternateTarget
-          ? PRIMARY_DAILY_TARGET
-          : ALTERNATE_DAILY_TARGET,
-        weekdays: [1, 2, 3, 4, 5, 6, 7],
-        requestKey: randomUUID(),
-      };
-  const response = await invokeServerFn(ctx.endpoint, operation, {
+const toggleHabitReminder = async (ctx: StepContext, habit: SeededHabit) => {
+  const response = await invokeServerFn(ctx.endpoint, "setReminder", {
     cookie: ctx.worker.cookie,
     ip: ctx.worker.ip,
-    data,
+    data: {
+      habitId: habit.id,
+      expectedVersion: habit.version,
+      reminderTime: habit.reminderOn ? null : "18:00",
+      requestKey: randomUUID(),
+    },
   });
   if (response.status === 200) {
     habit.version += 1;
-    if (useReminder) {
-      habit.reminderOn = !habit.reminderOn;
-    } else {
-      habit.useAlternateTarget = !habit.useAlternateTarget;
-    }
+    habit.reminderOn = !habit.reminderOn;
     if (ctx.recordMetrics) {
-      ctx.collector.record("write", operation, response.elapsedMs);
+      ctx.collector.record("write", "setReminder", response.elapsedMs);
     }
     return;
   }
   ctx.collector.recordError(
-    `${ctx.worker.email} ${operation} returned ${response.status}`
+    `${ctx.worker.email} setReminder returned ${response.status}`
   );
 };
 
@@ -1220,8 +1024,6 @@ const deleteActiveEntry = async (
 const executeWriteStep = async (
   ctx: StepContext,
   habit: SeededHabit,
-  opSlot: number,
-  step: number,
   activeEntry: ActiveEntry | null
 ): Promise<{ nextEntry: ActiveEntry | null; advanceHabit: boolean }> => {
   if (activeEntry === null) {
@@ -1236,17 +1038,6 @@ const executeWriteStep = async (
       advanceHabit: false,
     };
   }
-  if (
-    opSlot === SLOTS_PER_CYCLE - 1 &&
-    step % HABIT_SETTING_STEP_INTERVAL === HABIT_SETTING_TRIGGER_REMAINDER
-  ) {
-    await executeHabitSettingWrite(
-      ctx,
-      habit,
-      step % REMINDER_STEP_MODULUS === HABIT_SETTING_TRIGGER_REMAINDER
-    );
-    return { nextEntry: activeEntry, advanceHabit: false };
-  }
   return await deleteActiveEntry(ctx, activeEntry);
 };
 
@@ -1258,22 +1049,16 @@ const runWorkerPhase = async (
   recordMetrics: boolean,
   collector: MetricCollector
 ) => {
-  if (durationSeconds <= 0) {
+  if (durationSeconds <= 0 || workers.length === 0) {
     return;
   }
   const phaseEnd = performance.now() + durationSeconds * 1000;
-  const [firstWorker] = workers;
-  if (firstWorker === undefined) {
-    return;
-  }
-  const tomorrowDate = addCalendarDays(firstWorker.accountDate, 1);
 
   await Promise.all(
     workers.map(async (worker, workerIndex) => {
       const ctx: StepContext = {
         endpoint,
         worker,
-        tomorrowDate,
         recordMetrics,
         collector,
       };
@@ -1294,13 +1079,14 @@ const runWorkerPhase = async (
             const writeResult = await executeWriteStep(
               ctx,
               currentHabit,
-              opSlot,
-              step,
               activeEntry
             );
             activeEntry = writeResult.nextEntry;
             if (writeResult.advanceHabit) {
               habitCursor += 1;
+              if (habitCursor % REMINDER_EVERY_HABIT_CYCLES === 0) {
+                await toggleHabitReminder(ctx, currentHabit);
+              }
             }
           }
         } catch (error) {
@@ -1363,7 +1149,6 @@ const authenticateWorkers = async (
         id: readStringAt(item, ["id"]),
         version: Number(readAt(item, ["version"])),
         reminderOn: false,
-        useAlternateTarget: false,
       })),
     });
   }

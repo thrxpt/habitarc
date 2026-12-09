@@ -12,10 +12,6 @@ const percentile = (sorted: readonly number[], fraction: number): number => {
   return sorted[index] ?? 0;
 };
 
-/**
- * Computes nearest-rank summary statistics (min, p50, p95, p99, max) in milliseconds
- * without mutating the caller's sample array.
- */
 export const summarizeLatencies = (
   samples: readonly number[]
 ): LatencySummary => {

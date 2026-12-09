@@ -396,7 +396,6 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
   await signInByKeyboard(page, "a11y@example.test");
   await assertWcagAndReflow(page);
 
-  // Verify validation errors on empty Habit setup at 360px.
   const studyTemplateBtn = page.getByRole("button", {
     name: /A11y Focus Study/u,
   });
@@ -436,7 +435,6 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
   await startHabitByKeyboard(page, "A11y High Counts", "1000000", allDays);
   await startHabitByKeyboard(page, "A11y Archive Study", "20", ["Monday"]);
 
-  // Record entries on Today and validate error announcement + progress textual equivalent.
   const todayRegion = page.getByRole("region", { name: "Today", exact: true });
   const studyTodayCard = todayRegion
     .getByRole("listitem")
@@ -470,7 +468,6 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
     })
   ).toHaveAttribute("aria-valuetext", "30 of 60 minutes (50%)");
 
-  // Add a second entry to delete cleanly in History later.
   await studyTodayCard.getByLabel("Amount (minutes)").fill("10");
   await activateByKeyboard(
     page,
@@ -496,7 +493,6 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
     "Saved 1,000,000 counts."
   );
 
-  // Reminder validation + save, Goal Revision submit, and Habit Archive at 360px.
   const habitsRegion = page.getByRole("region", {
     name: "Your Habits",
     exact: true,
@@ -564,7 +560,6 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
   );
   await expect(archiveHabitItem).toContainText("Archive begins");
 
-  // Also verify Participant workspace at 1280px desktop width.
   await page.setViewportSize({ width: 1280, height: 800 });
   await assertWcagAndReflow(page);
   await page.setViewportSize({ width: 360, height: 800 });
@@ -635,7 +630,6 @@ const verifyHistoryAndReportPages = async (
   );
   await expect(editEntryBtn).toBeFocused();
 
-  // Exercise keyboard delete cancel + confirm deletion on the extra 10-minute entry.
   const deleteEntryBtn = todayHistorySection.getByRole("button", {
     name: /^Delete entry for 10 minutes/u,
   });
@@ -722,7 +716,6 @@ const verifyZoomAndTextResize = async (
   historyUrl: string,
   highCountsReportUrl: string
 ) => {
-  // 200% browser zoom (1280x800 physical / 640x400 CSS @ 2x DPR), including open Add-entry form.
   const zoomContext = await browser.newContext({
     viewport: { width: 640, height: 400 },
     deviceScaleFactor: 2,
@@ -763,7 +756,6 @@ const verifyZoomAndTextResize = async (
     await zoomContext.close();
   }
 
-  // 200% root text resize (1280x800 with html font-size: 200%) across workspace, history, and report.
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const url of ["/", historyUrl, highCountsReportUrl]) {
     await page.goto(url);

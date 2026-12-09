@@ -268,6 +268,36 @@ const seedMatrixFixtures = async (
   };
 };
 
+const assertMatrixStatuses = async (
+  endpoint: ServerFnEndpoint,
+  prefix: string,
+  expectedStatus: number,
+  cases: readonly {
+    name: ServerFunctionName;
+    cookie?: string;
+    data?: unknown;
+    expectedBody?: unknown;
+  }[]
+) => {
+  const results = await Promise.all(
+    cases.map(async ({ name, cookie, data, expectedBody }) => ({
+      name,
+      expectedBody,
+      response: await invokeServerFn(endpoint, name, { cookie, data }),
+    }))
+  );
+  for (const { name, expectedBody, response } of results) {
+    expect(response.status, `${prefix} ${name}`).toBe(expectedStatus);
+    if (prefix === "anonymous") {
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+    if (expectedBody !== undefined) {
+      expect(response.body).toEqual(expectedBody);
+    }
+  }
+};
+
 const verifyAnonymousAccess = async (
   endpoint: ServerFnEndpoint,
   fx: MatrixFixtures
@@ -276,11 +306,7 @@ const verifyAnonymousAccess = async (
     status: 200,
     body: { result: null },
   });
-  const cases: {
-    name: Exclude<ServerFunctionName, "getIdentity">;
-    data?: unknown;
-    expectedBody?: unknown;
-  }[] = [
+  await assertMatrixStatuses(endpoint, "anonymous", 401, [
     { name: "getWorkspace", data: "participant" },
     { name: "listTemplates" },
     { name: "createTemplate", data: fx.payloads.templateEdit },
@@ -306,22 +332,7 @@ const verifyAnonymousAccess = async (
     { name: "createEntry", data: fx.payloads.createEntry },
     { name: "updateEntry", data: fx.payloads.updateEntry },
     { name: "deleteEntry", data: fx.payloads.deleteEntry },
-  ];
-  const results = await Promise.all(
-    cases.map(async ({ name, data, expectedBody }) => ({
-      name,
-      expectedBody,
-      response: await invokeServerFn(endpoint, name, { data }),
-    }))
-  );
-  for (const { name, expectedBody, response } of results) {
-    expect(response.status, `anonymous ${name}`).toBe(401);
-    expect(response.headers.get("cache-control")).toContain("no-store");
-    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    if (expectedBody !== undefined) {
-      expect(response.body).toEqual(expectedBody);
-    }
-  }
+  ]);
 
   const [home, historyPage, reportPage, reportBare, bareReportFn] =
     await Promise.all([
@@ -352,68 +363,54 @@ const verifyWrongRoleAccess = async (
   endpoint: ServerFnEndpoint,
   fx: MatrixFixtures
 ) => {
-  const participantCases: { name: ServerFunctionName; data?: unknown }[] = [
-    { name: "getWorkspace", data: "program-manager" },
-    { name: "createTemplate", data: fx.payloads.templateEdit },
-    { name: "updateTemplate", data: fx.payloads.templateEdit },
-    { name: "archiveTemplate", data: fx.payloads.templateArchive },
-  ];
-  const participantResults = await Promise.all(
-    participantCases.map(async ({ name, data }) => ({
-      name,
-      response: await invokeServerFn(endpoint, name, {
-        cookie: fx.cookieA,
-        data,
-      }),
-    }))
-  );
-  for (const { name, response } of participantResults) {
-    expect(response.status, `participant ${name}`).toBe(403);
-  }
+  await assertMatrixStatuses(endpoint, "participant", 403, [
+    { name: "getWorkspace", cookie: fx.cookieA, data: "program-manager" },
+    {
+      name: "createTemplate",
+      cookie: fx.cookieA,
+      data: fx.payloads.templateEdit,
+    },
+    {
+      name: "updateTemplate",
+      cookie: fx.cookieA,
+      data: fx.payloads.templateEdit,
+    },
+    {
+      name: "archiveTemplate",
+      cookie: fx.cookieA,
+      data: fx.payloads.templateArchive,
+    },
+  ]);
 
-  const managerCases: {
-    name: ServerFunctionName;
-    data?: unknown;
-    expectedBody?: unknown;
-  }[] = [
-    { name: "getWorkspace", data: "participant" },
-    { name: "listHabits" },
-    { name: "createHabit", data: fx.payloads.habitCreate },
-    { name: "reviseGoal", data: fx.payloads.goalRevise },
-    { name: "archiveHabit", data: fx.payloads.archiveHabit },
-    { name: "setReminder", data: fx.payloads.reminder },
-    { name: "getToday" },
-    { name: "getTrackingWorkspace" },
+  await assertMatrixStatuses(endpoint, "manager", 403, [
+    { name: "getWorkspace", cookie: fx.cookieM, data: "participant" },
+    { name: "listHabits", cookie: fx.cookieM },
+    { name: "createHabit", cookie: fx.cookieM, data: fx.payloads.habitCreate },
+    { name: "reviseGoal", cookie: fx.cookieM, data: fx.payloads.goalRevise },
+    {
+      name: "archiveHabit",
+      cookie: fx.cookieM,
+      data: fx.payloads.archiveHabit,
+    },
+    { name: "setReminder", cookie: fx.cookieM, data: fx.payloads.reminder },
+    { name: "getToday", cookie: fx.cookieM },
+    { name: "getTrackingWorkspace", cookie: fx.cookieM },
     {
       name: "getHistory",
+      cookie: fx.cookieM,
       data: { habitId: fx.habitAId },
       expectedBody: { result: null },
     },
     {
       name: "getReport",
+      cookie: fx.cookieM,
       data: { habitId: fx.habitAId, windowDays: 7 },
       expectedBody: { result: null },
     },
-    { name: "createEntry", data: fx.payloads.createEntry },
-    { name: "updateEntry", data: fx.payloads.updateEntry },
-    { name: "deleteEntry", data: fx.payloads.deleteEntry },
-  ];
-  const managerResults = await Promise.all(
-    managerCases.map(async ({ name, data, expectedBody }) => ({
-      name,
-      expectedBody,
-      response: await invokeServerFn(endpoint, name, {
-        cookie: fx.cookieM,
-        data,
-      }),
-    }))
-  );
-  for (const { name, expectedBody, response } of managerResults) {
-    expect(response.status, `manager ${name}`).toBe(403);
-    if (expectedBody !== undefined) {
-      expect(response.body).toEqual(expectedBody);
-    }
-  }
+    { name: "createEntry", cookie: fx.cookieM, data: fx.payloads.createEntry },
+    { name: "updateEntry", cookie: fx.cookieM, data: fx.payloads.updateEntry },
+    { name: "deleteEntry", cookie: fx.cookieM, data: fx.payloads.deleteEntry },
+  ]);
 
   const [home, historyPage, reportPage, reportBare, bareReportFn] =
     await Promise.all([
@@ -499,43 +496,47 @@ const verifyCrossParticipantIsolation = async (
   expect(JSON.stringify(habitsA.body)).not.toContain(spoofedHabitId);
   expect(JSON.stringify(habitsBAfter.body)).toContain(spoofedHabitId);
 
-  const crossCases: {
-    name: ServerFunctionName;
-    data: unknown;
-    expectedBody?: unknown;
-  }[] = [
+  await assertMatrixStatuses(endpoint, "cross-participant", 404, [
     {
       name: "reviseGoal",
+      cookie: fx.cookieB,
       data: { ...fx.payloads.goalRevise, requestKey: randomUUID() },
     },
     {
       name: "archiveHabit",
+      cookie: fx.cookieB,
       data: { ...fx.payloads.archiveHabit, requestKey: randomUUID() },
     },
     {
       name: "setReminder",
+      cookie: fx.cookieB,
       data: { ...fx.payloads.reminder, requestKey: randomUUID() },
     },
     {
       name: "getHistory",
+      cookie: fx.cookieB,
       data: { habitId: fx.habitAId },
       expectedBody: { result: null },
     },
     {
       name: "getReport",
+      cookie: fx.cookieB,
       data: { habitId: fx.habitAId, windowDays: 7 },
       expectedBody: { result: null },
     },
     {
       name: "createEntry",
+      cookie: fx.cookieB,
       data: { ...fx.payloads.createEntry, requestKey: randomUUID() },
     },
     {
       name: "updateEntry",
+      cookie: fx.cookieB,
       data: { ...fx.payloads.updateEntry, requestKey: randomUUID() },
     },
     {
       name: "updateEntry",
+      cookie: fx.cookieB,
       data: {
         ...fx.payloads.updateEntry,
         habitId: fx.habitBId,
@@ -544,33 +545,19 @@ const verifyCrossParticipantIsolation = async (
     },
     {
       name: "deleteEntry",
+      cookie: fx.cookieB,
       data: { ...fx.payloads.deleteEntry, requestKey: randomUUID() },
     },
     {
       name: "deleteEntry",
+      cookie: fx.cookieB,
       data: {
         ...fx.payloads.deleteEntry,
         habitId: fx.habitBId,
         requestKey: randomUUID(),
       },
     },
-  ];
-  const crossResults = await Promise.all(
-    crossCases.map(async ({ name, data, expectedBody }) => ({
-      name,
-      expectedBody,
-      response: await invokeServerFn(endpoint, name, {
-        cookie: fx.cookieB,
-        data,
-      }),
-    }))
-  );
-  for (const { name, expectedBody, response } of crossResults) {
-    expect(response.status, `cross-participant ${name}`).toBe(404);
-    if (expectedBody !== undefined) {
-      expect(response.body).toEqual(expectedBody);
-    }
-  }
+  ]);
 
   const [missingHistory, missingReport, crossHistoryPage, crossReportPage] =
     await Promise.all([
@@ -954,7 +941,7 @@ test(
         try {
           process.kill(-child.pid, "SIGKILL");
         } catch {
-          // Process group already exited.
+          child.kill("SIGKILL");
         }
       }
     }

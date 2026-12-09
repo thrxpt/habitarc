@@ -76,7 +76,6 @@ export interface ServerFnEndpoint {
   ids: ReadonlyMap<ServerFunctionName, string>;
 }
 
-/** Allocates a free ephemeral TCP port on 127.0.0.1. */
 export const allocatePort = async (): Promise<number> =>
   await new Promise((resolve, reject) => {
     const listener = createServer();
@@ -94,14 +93,12 @@ export const allocatePort = async (): Promise<number> =>
     });
   });
 
-/** Extracts cookie pairs suitable for the Cookie request header from Set-Cookie responses. */
 export const cookieFrom = (response: Response): string =>
   response.headers
     .getSetCookie()
     .map((value) => value.split(";")[0])
     .join("; ");
 
-/** Reads a nested property from an unknown decoded JSON/Seroval response payload. */
 export const readAt = (root: unknown, path: readonly string[]): unknown => {
   let current: unknown = root;
   for (const segment of path) {
@@ -113,7 +110,6 @@ export const readAt = (root: unknown, path: readonly string[]): unknown => {
   return current;
 };
 
-/** Reads a required nested string from an unknown decoded response payload. */
 export const readStringAt = (
   root: unknown,
   path: readonly string[]
@@ -143,7 +139,6 @@ const assertCompleteServerFnIds = (
   }
 };
 
-/** Discovers compiled server function IDs from a running Vite/TanStack dev server. */
 export const loadDevServerFunctionIds = async (
   origin: string
 ): Promise<Map<ServerFunctionName, string>> => {
@@ -181,7 +176,6 @@ const collectJsFiles = async (directory: string): Promise<string[]> => {
   return nested.flat();
 };
 
-/** Discovers compiled server function IDs from `dist/server` production chunks. */
 export const loadProductionServerFunctionIds = async (
   distServerDir = "dist/server"
 ): Promise<Map<ServerFunctionName, string>> => {
@@ -206,7 +200,6 @@ export const loadProductionServerFunctionIds = async (
   return ids;
 };
 
-/** Invokes a compiled TanStack Start server function over HTTP and decodes its Seroval payload. */
 export const invokeServerFn = async (
   endpoint: ServerFnEndpoint,
   name: ServerFunctionName,
@@ -265,7 +258,7 @@ export const invokeServerFn = async (
       plugins: defaultSerovalDeserializerPlugins,
     });
   } catch {
-    // Plain-text error payloads remain strings.
+    parsed = text;
   }
   return {
     status: response.status,
