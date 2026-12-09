@@ -194,7 +194,11 @@ export const GoalRevisionForm = ({
               </Alert>
             )}
             {conflict ? (
-              <a ref={reloadLink} className="text-sm underline" href="/">
+              <a
+                ref={reloadLink}
+                className="inline-flex min-h-6 items-center py-0.5 text-sm underline"
+                href="/"
+              >
                 Reload workspace
               </a>
             ) : (

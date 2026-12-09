@@ -1,13 +1,26 @@
 /* eslint-disable no-await-in-loop -- Keyboard navigation steps execute sequentially. */
+import { randomUUID } from "node:crypto";
+
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
+import { and, eq, inArray } from "drizzle-orm";
 import { Pool } from "pg";
 
 import { addCalendarDays } from "../src/calendar";
+import { createDatabase } from "../src/server/database";
+import {
+  activityEntry,
+  activityTemplate,
+  goalRevision,
+  habit,
+  user,
+} from "../src/server/schema";
 import { e2eDatabaseURL, e2ePassword, resetE2ERateLimits } from "./accounts";
 
 test.beforeEach(resetE2ERateLimits);
+
+const MIN_VISIBLE_OUTLINE_PX = 2;
 
 const assertWcagAndReflow = async (page: Page) => {
   const axe = await new AxeBuilder({ page })
@@ -55,7 +68,9 @@ const assertVisibleFocus = async (page: Page) => {
   });
   expect(focusStyle.focused).toBe(true);
   expect(focusStyle.outlineStyle).not.toBe("none");
-  expect(focusStyle.outlineWidth).toBeGreaterThanOrEqual(2);
+  expect(focusStyle.outlineWidth).toBeGreaterThanOrEqual(
+    MIN_VISIBLE_OUTLINE_PX
+  );
   expect(focusStyle.outlineColor).not.toBe("rgba(0, 0, 0, 0)");
 };
 
@@ -70,6 +85,13 @@ const tabTo = async (page: Page, target: Locator, maxTabs = 80) => {
     await page.keyboard.press("Tab");
   }
   await expect(target).toBeFocused();
+};
+
+const activateByKeyboard = async (page: Page, target: Locator) => {
+  await expect(target).toBeEnabled();
+  await target.focus();
+  await assertVisibleFocus(page);
+  await page.keyboard.press("Enter");
 };
 
 const signInByKeyboard = async (page: Page, email: string) => {
@@ -97,18 +119,16 @@ const signInByKeyboard = async (page: Page, email: string) => {
 };
 
 const signOutByKeyboard = async (page: Page) => {
-  const signOutButton = page.getByRole("button", {
-    name: "Sign out",
-    exact: true,
-  });
-  await signOutButton.focus();
-  await page.keyboard.press("Enter");
+  await activateByKeyboard(
+    page,
+    page.getByRole("button", { name: "Sign out", exact: true })
+  );
   await expect(
     page.getByRole("heading", { name: "Sign in to Habitarc" })
   ).toBeVisible();
 };
 
-const createTemplate = async (
+const createTemplateByKeyboard = async (
   page: Page,
   {
     name,
@@ -133,20 +153,14 @@ const createTemplate = async (
   await page
     .getByRole("spinbutton", { name: "Maximum", exact: true })
     .fill(maximum);
-  await page
-    .getByRole("button", { name: "Create Activity Template", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    page.getByRole("button", { name: "Create Activity Template", exact: true })
+  );
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 };
 
-test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layout, and 200% zoom checks", async ({
-  page,
-  browser,
-}) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 800 });
-
-  // 1. Anonymous unavailable report route at 1280px.
+const verifySignInAndUnavailableReport = async (page: Page) => {
   const anonReport = await page.goto("/reports");
   expect(anonReport?.status()).toBe(401);
   await expect(page).toHaveTitle("Progress reports · Habitarc");
@@ -155,7 +169,6 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   ).toBeVisible();
   await assertWcagAndReflow(page);
 
-  // Navigate back via keyboard link.
   const backLink = page.getByRole("link", { name: "Back to workspace" });
   await tabTo(page, backLink);
   await assertVisibleFocus(page);
@@ -164,7 +177,6 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     page.getByRole("heading", { name: "Sign in to Habitarc" })
   ).toBeVisible();
 
-  // 2. Sign-in page: skip link, visible focus, invalid credential alert.
   await assertWcagAndReflow(page);
   await page.keyboard.press("Tab");
   const skipLink = page.getByRole("link", { name: "Skip to main content" });
@@ -175,7 +187,10 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
 
   await page.getByLabel("Email", { exact: true }).fill("a11y@example.test");
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await activateByKeyboard(
+    page,
+    page.getByRole("button", { name: "Sign in", exact: true })
+  );
   await expect(page.getByRole("alert")).toContainText(
     "Email or password is incorrect"
   );
@@ -184,31 +199,39 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     "true"
   );
   await assertWcagAndReflow(page);
+};
 
-  // 3. Program Manager workspace at 1280px: validation, edit/archive focus, axe scan.
+const verifyManagerWorkspace = async (page: Page) => {
   await signInByKeyboard(page, "manager@example.test");
   await assertWcagAndReflow(page);
-  await page
-    .getByRole("button", { name: "Create Activity Template", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    page.getByRole("button", { name: "Create Activity Template", exact: true })
+  );
   await expect(
     page.getByText("Enter a template name.", { exact: true })
   ).toBeVisible();
   await assertWcagAndReflow(page);
 
-  await createTemplate(page, {
+  await createTemplateByKeyboard(page, {
     name: "A11y Focus Study",
     unit: "minutes",
     minimum: "5",
     maximum: "45",
   });
-  await createTemplate(page, {
+  await createTemplateByKeyboard(page, {
     name: "A11y High Counts",
     unit: "counts",
     minimum: "1",
     maximum: "1000000",
   });
-  await createTemplate(page, {
+  await createTemplateByKeyboard(page, {
+    name: "A11y Archive Study",
+    unit: "minutes",
+    minimum: "5",
+    maximum: "60",
+  });
+  await createTemplateByKeyboard(page, {
     name: "A11y Temp Retire",
     unit: "minutes",
     minimum: "5",
@@ -218,11 +241,13 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   const retireRow = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "A11y Temp Retire", exact: true }),
   });
-  const editRetireBtn = retireRow.getByRole("button", {
-    name: "Edit A11y Temp Retire",
-    exact: true,
-  });
-  await tabTo(page, editRetireBtn);
+  await tabTo(
+    page,
+    retireRow.getByRole("button", {
+      name: "Edit A11y Temp Retire",
+      exact: true,
+    })
+  );
   await assertVisibleFocus(page);
   await page.keyboard.press("Enter");
   await expect(
@@ -230,13 +255,18 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   ).toBeFocused();
   await assertVisibleFocus(page);
   await assertWcagAndReflow(page);
-  await retireRow.getByRole("button", { name: "Cancel", exact: true }).click();
+  await activateByKeyboard(
+    page,
+    retireRow.getByRole("button", { name: "Cancel", exact: true })
+  );
 
-  const archiveRetireBtn = retireRow.getByRole("button", {
-    name: "Archive A11y Temp Retire",
-    exact: true,
-  });
-  await tabTo(page, archiveRetireBtn);
+  await tabTo(
+    page,
+    retireRow.getByRole("button", {
+      name: "Archive A11y Temp Retire",
+      exact: true,
+    })
+  );
   await assertVisibleFocus(page);
   await page.keyboard.press("Enter");
   await expect(
@@ -244,21 +274,129 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   ).toBeFocused();
   await assertVisibleFocus(page);
   await assertWcagAndReflow(page);
-  await retireRow
-    .getByRole("button", { name: "Confirm archive", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    retireRow.getByRole("button", { name: "Confirm archive", exact: true })
+  );
   await expect(page.getByRole("status")).toContainText(
     "A11y Temp Retire was archived."
   );
   await signOutByKeyboard(page);
+};
 
-  // 4. Participant workspace at 360px mobile viewport: keyboard Habit setup, Today, History, Reports.
+const startHabitByKeyboard = async (
+  page: Page,
+  templateName: string,
+  target: string,
+  weekdays: readonly string[]
+) => {
+  await activateByKeyboard(
+    page,
+    page.getByRole("button", { name: new RegExp(templateName, "u") })
+  );
+  const startForm = page.getByRole("form", {
+    name: `Start ${templateName} Habit`,
+  });
+  await startForm
+    .getByRole("textbox", { name: "Daily Target", exact: true })
+    .fill(target);
+  for (const weekday of weekdays) {
+    const checkbox = startForm.getByRole("checkbox", {
+      name: weekday,
+      exact: true,
+    });
+    await checkbox.focus();
+    await page.keyboard.press("Space");
+  }
+  await activateByKeyboard(
+    page,
+    startForm.getByRole("button", { name: "Start Habit", exact: true })
+  );
+  await expect(page.getByRole("alert")).toContainText("Your Habit is saved.");
+};
+
+const seedHistoricalEntriesWithDrizzle = async (accountDate: string) => {
+  const startHistoryDate = addCalendarDays(accountDate, -10);
+  const yesterday = addCalendarDays(accountDate, -1);
+  const twoDaysAgo = addCalendarDays(accountDate, -2);
+  const pool = new Pool({ connectionString: e2eDatabaseURL().toString() });
+  const database = createDatabase(pool);
+  try {
+    const [participant] = await database
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, "a11y@example.test"));
+    if (participant === undefined) {
+      throw new Error("Expected a11y@example.test account.");
+    }
+    const ownedHabits = await database
+      .select({ id: habit.id, templateName: activityTemplate.name })
+      .from(habit)
+      .innerJoin(activityTemplate, eq(habit.templateId, activityTemplate.id))
+      .where(eq(habit.participantId, participant.id));
+    const habitIds = ownedHabits.map((row) => row.id);
+    await database
+      .update(habit)
+      .set({ startDate: startHistoryDate })
+      .where(inArray(habit.id, habitIds));
+    await database
+      .update(goalRevision)
+      .set({ effectiveFrom: startHistoryDate })
+      .where(
+        and(
+          inArray(goalRevision.habitId, habitIds),
+          eq(goalRevision.effectiveFrom, accountDate)
+        )
+      );
+
+    const studyHabit = ownedHabits.find(
+      (row) => row.templateName === "A11y Focus Study"
+    );
+    const countsHabit = ownedHabits.find(
+      (row) => row.templateName === "A11y High Counts"
+    );
+    if (studyHabit === undefined || countsHabit === undefined) {
+      throw new Error("Expected seeded Habits for a11y@example.test.");
+    }
+    await database.insert(activityEntry).values([
+      {
+        id: randomUUID(),
+        habitId: studyHabit.id,
+        activityDate: twoDaysAgo,
+        amount: 30,
+      },
+      {
+        id: randomUUID(),
+        habitId: studyHabit.id,
+        activityDate: twoDaysAgo,
+        amount: 30,
+      },
+      {
+        id: randomUUID(),
+        habitId: studyHabit.id,
+        activityDate: yesterday,
+        amount: 25,
+      },
+      {
+        id: randomUUID(),
+        habitId: countsHabit.id,
+        activityDate: yesterday,
+        amount: 1_000_000,
+      },
+    ]);
+  } finally {
+    await pool.end();
+  }
+  return { yesterday, twoDaysAgo };
+};
+
+const verifyParticipantWorkspaceAndForms = async (page: Page) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await assertWcagAndReflow(page);
   await signInByKeyboard(page, "a11y@example.test");
   await assertWcagAndReflow(page);
 
-  // Keyboard select template and verify Habit setup errors + creation.
+  // Verify validation errors on empty Habit setup at 360px.
   const studyTemplateBtn = page.getByRole("button", {
     name: /A11y Focus Study/u,
   });
@@ -269,9 +407,10 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   const studyStartForm = page.getByRole("form", {
     name: "Start A11y Focus Study Habit",
   });
-  await studyStartForm
-    .getByRole("button", { name: "Start Habit", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    studyStartForm.getByRole("button", { name: "Start Habit", exact: true })
+  );
   await expect(
     studyStartForm.getByText(
       "Daily Target must be a whole number from 5 to 1,440 minutes."
@@ -281,11 +420,9 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     studyStartForm.getByText("Choose at least one weekday, with no duplicates.")
   ).toBeVisible();
   await assertWcagAndReflow(page);
+  await activateByKeyboard(page, studyTemplateBtn);
 
-  await studyStartForm
-    .getByRole("textbox", { name: "Daily Target", exact: true })
-    .fill("60");
-  for (const weekday of [
+  const allDays = [
     "Monday",
     "Tuesday",
     "Wednesday",
@@ -293,54 +430,37 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     "Friday",
     "Saturday",
     "Sunday",
-  ]) {
-    const checkbox = studyStartForm.getByRole("checkbox", {
-      name: weekday,
-      exact: true,
-    });
-    await checkbox.focus();
-    await page.keyboard.press("Space");
-  }
-  await studyStartForm
-    .getByRole("button", { name: "Start Habit", exact: true })
-    .click();
-  await expect(page.getByRole("alert")).toContainText("Your Habit is saved.");
-
-  // Start second Habit with max 1,000,000 counts to stress narrow/zoom layouts.
-  const countsTemplateBtn = page.getByRole("button", {
-    name: /A11y High Counts/u,
-  });
-  await countsTemplateBtn.focus();
-  await page.keyboard.press("Enter");
-  const countsStartForm = page.getByRole("form", {
-    name: "Start A11y High Counts Habit",
-  });
-  await countsStartForm
-    .getByRole("textbox", { name: "Daily Target", exact: true })
-    .fill("1000000");
-  for (const checkbox of await countsStartForm.getByRole("checkbox").all()) {
-    await checkbox.check();
-  }
-  await countsStartForm
-    .getByRole("button", { name: "Start Habit", exact: true })
-    .click();
-  await expect(page.getByRole("alert")).toContainText("Your Habit is saved.");
+  ];
+  await startHabitByKeyboard(page, "A11y Focus Study", "60", allDays);
+  await assertWcagAndReflow(page);
+  await startHabitByKeyboard(page, "A11y High Counts", "1000000", allDays);
+  await startHabitByKeyboard(page, "A11y Archive Study", "20", ["Monday"]);
 
   // Record entries on Today and validate error announcement + progress textual equivalent.
   const todayRegion = page.getByRole("region", { name: "Today", exact: true });
   const studyTodayCard = todayRegion
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "A11y Focus Study" }) });
-  await studyTodayCard.getByRole("button", { name: "Add entry" }).click();
+  await activateByKeyboard(
+    page,
+    studyTodayCard.getByRole("button", { name: "Add entry" })
+  );
   await studyTodayCard.getByLabel("Amount (minutes)").fill("2");
-  await studyTodayCard.getByRole("button", { name: "Save entry" }).click();
+  await activateByKeyboard(
+    page,
+    studyTodayCard.getByRole("button", { name: "Save entry" })
+  );
   await expect(studyTodayCard.getByLabel("Amount (minutes)")).toHaveAttribute(
     "aria-invalid",
     "true"
   );
   await assertWcagAndReflow(page);
+
   await studyTodayCard.getByLabel("Amount (minutes)").fill("30");
-  await studyTodayCard.getByRole("button", { name: "Save entry" }).click();
+  await activateByKeyboard(
+    page,
+    studyTodayCard.getByRole("button", { name: "Save entry" })
+  );
   await expect(studyTodayCard.getByRole("status")).toContainText(
     "Saved 30 minutes."
   );
@@ -350,17 +470,33 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     })
   ).toHaveAttribute("aria-valuetext", "30 of 60 minutes (50%)");
 
+  // Add a second entry to delete cleanly in History later.
+  await studyTodayCard.getByLabel("Amount (minutes)").fill("10");
+  await activateByKeyboard(
+    page,
+    studyTodayCard.getByRole("button", { name: "Save entry" })
+  );
+  await expect(studyTodayCard.getByRole("status")).toContainText(
+    "Today’s total: 40 minutes."
+  );
+
   const countsTodayCard = todayRegion
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "A11y High Counts" }) });
-  await countsTodayCard.getByRole("button", { name: "Add entry" }).click();
+  await activateByKeyboard(
+    page,
+    countsTodayCard.getByRole("button", { name: "Add entry" })
+  );
   await countsTodayCard.getByLabel("Amount (counts)").fill("1000000");
-  await countsTodayCard.getByRole("button", { name: "Save entry" }).click();
+  await activateByKeyboard(
+    page,
+    countsTodayCard.getByRole("button", { name: "Save entry" })
+  );
   await expect(countsTodayCard.getByRole("status")).toContainText(
     "Saved 1,000,000 counts."
   );
 
-  // Open Goal Revision and Reminder error states in Your Habits at 360px.
+  // Reminder validation + save, Goal Revision submit, and Habit Archive at 360px.
   const habitsRegion = page.getByRole("region", {
     name: "Your Habits",
     exact: true,
@@ -368,124 +504,142 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   const studyHabitItem = habitsRegion
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "A11y Focus Study" }) });
-  await studyHabitItem
-    .getByRole("button", { name: "Set Reminder", exact: true })
-    .click();
-  await studyHabitItem
-    .getByRole("button", { name: "Save Reminder", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    studyHabitItem.getByRole("button", { name: "Set Reminder", exact: true })
+  );
+  await activateByKeyboard(
+    page,
+    studyHabitItem.getByRole("button", { name: "Save Reminder", exact: true })
+  );
   await expect(
     studyHabitItem.getByText(/Enter a valid local time/u)
   ).toBeVisible();
   await assertWcagAndReflow(page);
-  await studyHabitItem
-    .getByRole("button", { name: "Close Reminder settings", exact: true })
-    .click();
+  await studyHabitItem.getByLabel(/Reminder time/u).fill("18:00");
+  await activateByKeyboard(
+    page,
+    studyHabitItem.getByRole("button", { name: "Save Reminder", exact: true })
+  );
+  await expect(studyHabitItem).toContainText("18:00 (Asia/Bangkok)");
 
-  await studyHabitItem
-    .getByRole("button", { name: "Edit goal settings", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    studyHabitItem.getByRole("button", {
+      name: "Edit goal settings",
+      exact: true,
+    })
+  );
   await assertWcagAndReflow(page);
   await studyHabitItem
-    .getByRole("button", { name: "Close goal settings", exact: true })
-    .click();
+    .getByRole("textbox", { name: "Daily Target", exact: true })
+    .fill("65");
+  await activateByKeyboard(
+    page,
+    studyHabitItem.getByRole("button", {
+      name: "Save tomorrow’s settings",
+      exact: true,
+    })
+  );
+  await expect(studyHabitItem).toContainText("Pending settings from");
 
-  // Seed historical dates for History & Report tables so both views have dated activity.
+  const archiveHabitItem = habitsRegion
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "A11y Archive Study" }) });
+  await activateByKeyboard(
+    page,
+    archiveHabitItem.getByRole("button", { name: "Archive Habit", exact: true })
+  );
+  await expect(
+    archiveHabitItem.getByRole("button", { name: "Cancel", exact: true })
+  ).toBeFocused();
+  await assertVisibleFocus(page);
+  await assertWcagAndReflow(page);
+  await activateByKeyboard(
+    page,
+    archiveHabitItem.getByRole("button", {
+      name: "Confirm archive",
+      exact: true,
+    })
+  );
+  await expect(archiveHabitItem).toContainText("Archive begins");
+
+  // Also verify Participant workspace at 1280px desktop width.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await assertWcagAndReflow(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+
   const dateLabel = await todayRegion.getByText(/Account date:/u).textContent();
   const accountDate = dateLabel?.match(/\d{4}-\d{2}-\d{2}/u)?.[0];
   if (accountDate === undefined) {
     throw new Error("Expected account date in Today region.");
   }
-  const startHistoryDate = addCalendarDays(accountDate, -10);
-  const yesterday = addCalendarDays(accountDate, -1);
-  const twoDaysAgo = addCalendarDays(accountDate, -2);
-  const pool = new Pool({ connectionString: e2eDatabaseURL().toString() });
-  try {
-    await pool.query(
-      `UPDATE habit h
-       SET start_date = $1::date
-       FROM "user" u
-       WHERE h.participant_id = u.id AND u.email = 'a11y@example.test'`,
-      [startHistoryDate]
-    );
-    await pool.query(
-      `UPDATE goal_revision gr
-       SET effective_from = $1::date
-       FROM habit h
-       JOIN "user" u ON u.id = h.participant_id
-       WHERE gr.habit_id = h.id AND u.email = 'a11y@example.test'`,
-      [startHistoryDate]
-    );
-    await pool.query(
-      `INSERT INTO activity_entry (id, habit_id, activity_date, amount)
-       SELECT gen_random_uuid()::text, h.id, log.date::date, log.amount
-       FROM habit h
-       JOIN activity_template t ON t.id = h.template_id
-       JOIN "user" u ON u.id = h.participant_id
-       CROSS JOIN (VALUES
-         ($1::date, 30),
-         ($1::date, 30),
-         ($2::date, 25)
-       ) AS log(date, amount)
-       WHERE u.email = 'a11y@example.test' AND t.name = 'A11y Focus Study'`,
-      [twoDaysAgo, yesterday]
-    );
-    await pool.query(
-      `INSERT INTO activity_entry (id, habit_id, activity_date, amount)
-       SELECT gen_random_uuid()::text, h.id, $1::date, 1000000
-       FROM habit h
-       JOIN activity_template t ON t.id = h.template_id
-       JOIN "user" u ON u.id = h.participant_id
-       WHERE u.email = 'a11y@example.test' AND t.name = 'A11y High Counts'`,
-      [yesterday]
-    );
-  } finally {
-    await pool.end();
-  }
+  const { yesterday, twoDaysAgo } =
+    await seedHistoricalEntriesWithDrizzle(accountDate);
   await page.reload();
   await assertWcagAndReflow(page);
 
-  // Navigate to History by keyboard at 360px.
-  const historyLink = studyHabitItem.getByRole("link", {
-    name: "View history for A11y Focus Study",
+  return { accountDate, yesterday, twoDaysAgo };
+};
+
+const verifyHistoryAndReportPages = async (
+  page: Page,
+  {
+    accountDate,
+    yesterday,
+    twoDaysAgo,
+  }: { accountDate: string; yesterday: string; twoDaysAgo: string }
+) => {
+  const habitsRegion = page.getByRole("region", {
+    name: "Your Habits",
+    exact: true,
   });
-  await historyLink.focus();
-  await assertVisibleFocus(page);
-  await page.keyboard.press("Enter");
+  const studyHabitItem = habitsRegion
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "A11y Focus Study" }) });
+  await activateByKeyboard(
+    page,
+    studyHabitItem.getByRole("link", {
+      name: "View history for A11y Focus Study",
+    })
+  );
   await expect(page).toHaveTitle("Habit history · Habitarc");
   await expect(
     page.getByRole("heading", { name: "A11y Focus Study history" })
   ).toBeVisible();
   await assertWcagAndReflow(page);
 
-  // Keyboard edit & delete focus management in History.
   const todayHistorySection = page.getByRole("region", {
     name: accountDate,
     exact: true,
   });
-  const editEntryBtn = todayHistorySection.getByRole("button", {
-    name: /^Edit entry/u,
-  });
-  await editEntryBtn.focus();
-  await page.keyboard.press("Enter");
+  const editEntryBtn = todayHistorySection
+    .getByRole("button", { name: /^Edit entry/u })
+    .first();
+  await activateByKeyboard(page, editEntryBtn);
   const amountField = todayHistorySection.getByLabel("Amount (minutes)");
   await expect(amountField).toBeFocused();
   await amountField.fill("2");
-  await todayHistorySection
-    .getByRole("button", { name: "Save changes", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    todayHistorySection.getByRole("button", {
+      name: "Save changes",
+      exact: true,
+    })
+  );
   await expect(amountField).toHaveAttribute("aria-invalid", "true");
   await assertWcagAndReflow(page);
-  await todayHistorySection
-    .getByRole("button", { name: "Cancel", exact: true })
-    .click();
+  await activateByKeyboard(
+    page,
+    todayHistorySection.getByRole("button", { name: "Cancel", exact: true })
+  );
   await expect(editEntryBtn).toBeFocused();
 
+  // Exercise keyboard delete cancel + confirm deletion on the extra 10-minute entry.
   const deleteEntryBtn = todayHistorySection.getByRole("button", {
-    name: /^Delete entry/u,
+    name: /^Delete entry for 10 minutes/u,
   });
-  await deleteEntryBtn.focus();
-  await page.keyboard.press("Enter");
+  await activateByKeyboard(page, deleteEntryBtn);
   const cancelDeleteBtn = todayHistorySection.getByRole("button", {
     name: "Cancel",
     exact: true,
@@ -496,19 +650,26 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   await page.keyboard.press("Enter");
   await expect(deleteEntryBtn).toBeFocused();
 
-  // Navigate to Progress Report by keyboard at 360px.
-  const reportNavLink = page.getByRole("link", {
-    name: "View progress report",
-  });
-  await reportNavLink.focus();
-  await page.keyboard.press("Enter");
+  await activateByKeyboard(page, deleteEntryBtn);
+  await activateByKeyboard(
+    page,
+    todayHistorySection.getByRole("button", {
+      name: "Confirm deletion",
+      exact: true,
+    })
+  );
+  await expect(page.getByRole("status")).toContainText("Entry deleted.");
+
+  await activateByKeyboard(
+    page,
+    page.getByRole("link", { name: "View progress report" })
+  );
   await expect(page).toHaveTitle("Progress reports · Habitarc");
   await expect(
     page.getByRole("heading", { name: /A11y Focus Study progress report/u })
   ).toBeVisible();
   await assertWcagAndReflow(page);
 
-  // Verify textual equivalents & table semantics for visual chart bars.
   const table = page.getByRole("table", { name: "Daily activity" });
   await expect(table.locator("caption")).toHaveText("Daily activity");
   await expect(
@@ -521,7 +682,6 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     table.getByRole("row", { name: new RegExp(yesterday, "u") })
   ).toContainText("Missed");
 
-  // Switch to 30 dates + A11y High Counts by keyboard at 360px.
   const habitSelect = page.getByRole("combobox", { name: "Habit" });
   const countsOptionValue = await habitSelect
     .locator("option", { hasText: "A11y High Counts" })
@@ -553,9 +713,16 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
   if (historyUrl === null) {
     throw new Error("Expected View history link on report page.");
   }
+  return { historyUrl, highCountsReportUrl };
+};
 
-  // 5. 200% browser zoom simulation (1280x800 physical / 640x400 CSS @ 2x DPR)
-  // and 200% root text resize (1280x800 with html fontSize = 200%).
+const verifyZoomAndTextResize = async (
+  page: Page,
+  browser: Browser,
+  historyUrl: string,
+  highCountsReportUrl: string
+) => {
+  // 200% browser zoom (1280x800 physical / 640x400 CSS @ 2x DPR), including open Add-entry form.
   const zoomContext = await browser.newContext({
     viewport: { width: 640, height: 400 },
     deviceScaleFactor: 2,
@@ -565,17 +732,29 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     const zoomPage = await zoomContext.newPage();
     await zoomPage.goto("/");
     await expect(
-      zoomPage.getByRole("region", { name: "Today", exact: true })
-    ).toBeVisible();
+      zoomPage.getByRole("button", { name: "Sign out", exact: true })
+    ).toBeEnabled();
+    const today = zoomPage.getByRole("region", { name: "Today", exact: true });
+    await expect(today).toBeVisible();
+    await activateByKeyboard(
+      zoomPage,
+      today.getByRole("button", { name: "Add entry" }).first()
+    );
     await assertWcagAndReflow(zoomPage);
 
     await zoomPage.goto(historyUrl);
+    await expect(
+      zoomPage.getByRole("button", { name: "Sign out", exact: true })
+    ).toBeEnabled();
     await expect(
       zoomPage.getByRole("heading", { name: /history$/u })
     ).toBeVisible();
     await assertWcagAndReflow(zoomPage);
 
     await zoomPage.goto(highCountsReportUrl);
+    await expect(
+      zoomPage.getByRole("button", { name: "Sign out", exact: true })
+    ).toBeEnabled();
     await expect(
       zoomPage.getByRole("heading", { name: /progress report$/u })
     ).toBeVisible();
@@ -584,6 +763,7 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
     await zoomContext.close();
   }
 
+  // 200% root text resize (1280x800 with html font-size: 200%) across workspace, history, and report.
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const url of ["/", historyUrl, highCountsReportUrl]) {
     await page.goto(url);
@@ -591,6 +771,32 @@ test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layo
       page.getByRole("button", { name: "Sign out", exact: true })
     ).toBeEnabled();
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    if (url === "/") {
+      await activateByKeyboard(
+        page,
+        page
+          .getByRole("region", { name: "Today", exact: true })
+          .getByRole("button", { name: "Add entry" })
+          .first()
+      );
+    }
     await assertWcagAndReflow(page);
   }
+};
+
+test("delivered screens meet WCAG 2.2 AA, keyboard navigation, 360px/1280px layout, and 200% zoom checks", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await verifySignInAndUnavailableReport(page);
+  await verifyManagerWorkspace(page);
+  const dates = await verifyParticipantWorkspaceAndForms(page);
+  const { historyUrl, highCountsReportUrl } = await verifyHistoryAndReportPages(
+    page,
+    dates
+  );
+  await verifyZoomAndTextResize(page, browser, historyUrl, highCountsReportUrl);
 });

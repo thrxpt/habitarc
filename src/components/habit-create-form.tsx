@@ -102,7 +102,12 @@ export const HabitCreateForm = ({
               ? ""
               : `Archive begins ${saved.archivedFrom}.`}
           </p>
-          <a href={`#habit-${saved.id}`}>View your Habit</a>
+          <a
+            href={`#habit-${saved.id}`}
+            className="inline-flex min-h-6 items-center py-0.5 underline"
+          >
+            View your Habit
+          </a>
         </AlertDescription>
       </Alert>
     );

@@ -505,7 +505,7 @@ export const TodayPanel = ({
           </p>
           <a
             href="#template-library-heading"
-            className="text-primary font-medium underline"
+            className="text-primary inline-flex min-h-6 items-center py-0.5 font-medium underline"
           >
             Browse Activity Templates to start a Habit
           </a>
