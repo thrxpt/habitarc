@@ -11,6 +11,7 @@ import {
   invokeServerFn,
   loadDevServerFunctionIds,
   readStringAt,
+  stopChildProcessGroup,
 } from "../scripts/server-fn-client";
 import type {
   ServerFnEndpoint,
@@ -929,21 +930,7 @@ test(
 
       await verifyLoginThrottling(origin);
     } finally {
-      if (child.pid !== undefined) {
-        try {
-          process.kill(-child.pid, "SIGTERM");
-        } catch {
-          child.kill("SIGTERM");
-        }
-      }
-      await stopped;
-      if (child.pid !== undefined) {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
-          child.kill("SIGKILL");
-        }
-      }
+      await stopChildProcessGroup(child, stopped);
     }
   }
 );

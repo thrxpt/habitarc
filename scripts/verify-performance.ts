@@ -21,6 +21,7 @@ import {
   loadProductionServerFunctionIds,
   readAt,
   readStringAt,
+  stopChildProcessGroup,
 } from "./server-fn-client";
 import type { ServerFnEndpoint, ServerFunctionName } from "./server-fn-client";
 
@@ -33,6 +34,11 @@ const DEFAULT_THINK_MS = 50;
 const HISTORY_SEED_DAYS = 500;
 const SEED_ENTRY_AMOUNT = 5;
 const PRIMARY_DAILY_TARGET = 60;
+const MINUTES_ENTRY_MAXIMUM = 60;
+const COUNTS_ENTRY_MAXIMUM = 500;
+const ALL_WEEKDAYS_MASK = 127;
+const SERVER_POLL_INTERVAL_MS = 50;
+const SIGN_IN_THROTTLE_LIMIT = 10;
 const TARGET_RESPONSE_P95_MS = 1000;
 const SLOTS_PER_CYCLE = 10;
 const READ_SLOTS_COUNT = 7;
@@ -43,6 +49,7 @@ const OTHER_PARTICIPANT_IP = "198.51.100.51";
 const MANAGER_IP = "198.51.100.52";
 const ANON_IP = "198.51.100.50";
 const DISABLED_AUTH_IP = "198.51.100.53";
+const THROTTLE_IP = "198.51.100.54";
 
 interface Options {
   durationSeconds: number;
@@ -259,7 +266,7 @@ const seedWorkload = async (
         `Benchmark template ${index + 1}`,
         unit,
         1,
-        unit === "minutes" ? 60 : 500,
+        unit === "minutes" ? MINUTES_ENTRY_MAXIMUM : COUNTS_ENTRY_MAXIMUM,
       ]
     );
     templateIds.push(id);
@@ -283,12 +290,23 @@ const seedWorkload = async (
     [otherHabitId, otherId, firstTemplateId, startDate]
   );
   await pool.query(
-    `INSERT INTO goal_revision (id, habit_id, effective_from, daily_target, weekday_mask) VALUES ($1, $2, $3, $4, 127)`,
-    [randomUUID(), otherHabitId, startDate, PRIMARY_DAILY_TARGET]
+    `INSERT INTO goal_revision (id, habit_id, effective_from, daily_target, weekday_mask) VALUES ($1, $2, $3, $4, $5)`,
+    [
+      randomUUID(),
+      otherHabitId,
+      startDate,
+      PRIMARY_DAILY_TARGET,
+      ALL_WEEKDAYS_MASK,
+    ]
   );
   await pool.query(
-    `INSERT INTO activity_entry (id, habit_id, activity_date, amount) VALUES ($1, $2, $3, 10)`,
-    [randomUUID(), otherHabitId, addCalendarDays(accountDate, -1)]
+    `INSERT INTO activity_entry (id, habit_id, activity_date, amount) VALUES ($1, $2, $3, $4)`,
+    [
+      randomUUID(),
+      otherHabitId,
+      addCalendarDays(accountDate, -1),
+      SEED_ENTRY_AMOUNT,
+    ]
   );
 
   await Promise.all(
@@ -314,8 +332,14 @@ const seedWorkload = async (
         );
         await pool.query(
           `INSERT INTO goal_revision (id, habit_id, effective_from, daily_target, weekday_mask)
-           VALUES ($1, $2, $3, $4, 127)`,
-          [randomUUID(), habitId, startDate, PRIMARY_DAILY_TARGET]
+           VALUES ($1, $2, $3, $4, $5)`,
+          [
+            randomUUID(),
+            habitId,
+            startDate,
+            PRIMARY_DAILY_TARGET,
+            ALL_WEEKDAYS_MASK,
+          ]
         );
         await pool.query(
           `INSERT INTO activity_entry (id, habit_id, activity_date, amount)
@@ -429,35 +453,13 @@ const startProductionServer = async (
         throw error;
       }
     }
-    await sleep(50);
+    await sleep(SERVER_POLL_INTERVAL_MS);
   }
   if (coldHomeAnonymousMs === 0) {
     throw new Error(`Production server did not become ready: ${serverLogs}`);
   }
   const serverStartupMs = performance.now() - startupStart;
   return { child, stopped, serverStartupMs, coldHomeAnonymousMs };
-};
-
-const stopProductionServer = async (
-  child: ChildProcess | undefined,
-  stopped: Promise<void> | undefined
-) => {
-  if (child?.pid === undefined) {
-    return;
-  }
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    child.kill("SIGTERM");
-  }
-  if (stopped !== undefined) {
-    await stopped;
-  }
-  try {
-    process.kill(-child.pid, "SIGKILL");
-  } catch {
-    child.kill("SIGKILL");
-  }
 };
 
 const measureColdFirstUse = async (
@@ -694,17 +696,25 @@ const verifyProductionAccessMatrix = async (
     ["deleteEntry", correctionPayload],
   ];
   const participantDeniedSpecs: readonly [ServerFunctionName, unknown][] = [
+    ["getWorkspace", "program-manager"],
     ["createTemplate", templatePayload],
     ["updateTemplate", templatePayload],
     ["archiveTemplate", { templateId, templateVersion: 1 }],
   ];
   const managerDeniedSpecs: readonly [ServerFunctionName, unknown?][] = [
+    ["getWorkspace", "participant"],
+    ["listHabits"],
+    ["createHabit", habitInput],
+    ["reviseGoal", goalPayload],
+    ["archiveHabit", archivePayload],
+    ["setReminder", reminderPayload],
     ["getToday"],
     ["getTrackingWorkspace"],
-    ["listHabits"],
     ["getHistory", { habitId }],
     ["getReport", { habitId, windowDays: 7 }],
     ["createEntry", createEntryPayload],
+    ["updateEntry", correctionPayload],
+    ["deleteEntry", correctionPayload],
   ];
   const crossSpecs: readonly [ServerFunctionName, unknown][] = [
     ["getHistory", { habitId }],
@@ -767,6 +777,15 @@ const verifyProductionAccessMatrix = async (
       omitOrigin: true,
       expectedStatus: 403,
     },
+    {
+      label: "cross-site createEntry",
+      fn: "createEntry",
+      cookie: participantCookie,
+      data: createEntryPayload,
+      ip: workerIp,
+      headers: { "sec-fetch-site": "cross-site" },
+      expectedStatus: 403,
+    },
   ];
 
   const results = await Promise.all(
@@ -785,6 +804,16 @@ const verifyProductionAccessMatrix = async (
     if (response.status !== item.expectedStatus) {
       throw new Error(
         `Production access check "${item.label}" expected ${item.expectedStatus}, got ${response.status}`
+      );
+    }
+    if (response.headers.get("cache-control")?.includes("no-store") !== true) {
+      throw new Error(
+        `Production access check "${item.label}" missing no-store Cache-Control.`
+      );
+    }
+    if (response.headers.get("x-content-type-options") !== "nosniff") {
+      throw new Error(
+        `Production access check "${item.label}" missing nosniff header.`
       );
     }
   }
@@ -847,7 +876,50 @@ const verifyProductionAccessMatrix = async (
   if (afterRevoke.status !== 401) {
     throw new Error(`Expected 401 after sign out, got ${afterRevoke.status}`);
   }
-  return cases.length + routeChecks.length + 3;
+
+  const badLoginBody = JSON.stringify({
+    email: "perf-other@example.test",
+    password: "wrong-password-for-throttle",
+  });
+  for (const attempt of Array.from({ length: SIGN_IN_THROTTLE_LIMIT }).keys()) {
+    const attemptResp = await fetch(
+      `${endpoint.baseURL}/api/auth/sign-in/email`,
+      {
+        method: "POST",
+        headers: {
+          origin: endpoint.trustedOrigin,
+          "sec-fetch-site": "same-origin",
+          "content-type": "application/json",
+          "x-forwarded-for": THROTTLE_IP,
+        },
+        body: badLoginBody,
+      }
+    );
+    if (attemptResp.status !== 401) {
+      throw new Error(
+        `Expected 401 on throttled pre-limit attempt ${attempt + 1}, got ${attemptResp.status}`
+      );
+    }
+  }
+  const throttledResp = await fetch(
+    `${endpoint.baseURL}/api/auth/sign-in/email`,
+    {
+      method: "POST",
+      headers: {
+        origin: endpoint.trustedOrigin,
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json",
+        "x-forwarded-for": THROTTLE_IP,
+      },
+      body: badLoginBody,
+    }
+  );
+  if (throttledResp.status !== 429) {
+    throw new Error(
+      `Expected 429 on 11th sign-in attempt, got ${throttledResp.status}`
+    );
+  }
+  return cases.length + routeChecks.length + 4;
 };
 
 const executeReadStep = async (
@@ -1332,7 +1404,7 @@ const run = async () => {
       process.exitCode = 1;
     }
   } finally {
-    await stopProductionServer(child, stopped);
+    await stopChildProcessGroup(child, stopped);
     await pool.end();
     if (databaseCreated) {
       await control.query(`DROP DATABASE IF EXISTS "${databaseName}"`);

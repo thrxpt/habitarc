@@ -1,4 +1,5 @@
 /* eslint-disable promise/avoid-new -- Bridge Node socket binding for ephemeral test ports. */
+import type { ChildProcess } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import nodePath from "node:path";
@@ -139,6 +140,34 @@ const assertCompleteServerFnIds = (
   }
 };
 
+const DEV_SERVER_FN_PATTERNS: Record<ServerFunctionName, RegExp> = {
+  getIdentity: /\bgetIdentity\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  getWorkspace: /\bgetWorkspace\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  listTemplates: /\blistTemplates\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  createTemplate:
+    /\bcreateTemplate\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  updateTemplate:
+    /\bupdateTemplate\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  archiveTemplate:
+    /\barchiveTemplate\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  listHabits: /\blistHabits\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  createHabit: /\bcreateHabit\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  reviseGoal: /\breviseGoal\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  archiveHabit: /\barchiveHabit\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  setReminder: /\bsetReminder\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  getToday: /\bgetToday\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  getTrackingWorkspace:
+    /\bgetTrackingWorkspace\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  getHistory: /\bgetHistory\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  getReport: /\bgetReport\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  createEntry: /\bcreateEntry\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  updateEntry: /\bupdateEntry\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+  deleteEntry: /\bdeleteEntry\b[\s\S]*?createClientRpc\("(?<id>[^"]+)"\)/u,
+};
+
+const PROD_SERVER_RPC_PATTERN =
+  /createServerRpc\(\{\s*id:\s*"(?<id>[^"]+)",\s*name:\s*"(?<name>[^"]+)",\s*filename:\s*"src\/server\/functions\.ts"\s*\}/gu;
+
 export const loadDevServerFunctionIds = async (
   origin: string
 ): Promise<Map<ServerFunctionName, string>> => {
@@ -149,11 +178,7 @@ export const loadDevServerFunctionIds = async (
   const source = await module.text();
   const ids = new Map<ServerFunctionName, string>();
   for (const name of SERVER_FUNCTIONS) {
-    const pattern = new RegExp(
-      `\\b${name}\\b[\\s\\S]*?createClientRpc\\("(?<id>[^"]+)"\\)`,
-      "u"
-    );
-    const id = pattern.exec(source)?.groups?.id;
+    const id = DEV_SERVER_FN_PATTERNS[name].exec(source)?.groups?.id;
     if (id !== undefined && id.length > 0) {
       ids.set(name, id);
     }
@@ -181,13 +206,11 @@ export const loadProductionServerFunctionIds = async (
 ): Promise<Map<ServerFunctionName, string>> => {
   const files = await collectJsFiles(distServerDir);
   const ids = new Map<ServerFunctionName, string>();
-  const rpcPattern =
-    /createServerRpc\(\{\s*id:\s*"(?<id>[^"]+)",\s*name:\s*"(?<name>[^"]+)",\s*filename:\s*"src\/server\/functions\.ts"\s*\}/gu;
   const fileContents = await Promise.all(
     files.map(async (file) => await readFile(file, "utf-8"))
   );
   for (const contents of fileContents) {
-    for (const match of contents.matchAll(rpcPattern)) {
+    for (const match of contents.matchAll(PROD_SERVER_RPC_PATTERN)) {
       const matchedName = match.groups?.name;
       const id = match.groups?.id;
       const fnName = SERVER_FUNCTIONS.find((name) => name === matchedName);
@@ -198,6 +221,28 @@ export const loadProductionServerFunctionIds = async (
   }
   assertCompleteServerFnIds(ids, distServerDir);
   return ids;
+};
+
+export const stopChildProcessGroup = async (
+  child: ChildProcess | undefined,
+  stopped: Promise<void> | undefined
+) => {
+  if (child?.pid === undefined) {
+    return;
+  }
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch {
+    child.kill("SIGTERM");
+  }
+  if (stopped !== undefined) {
+    await stopped;
+  }
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    child.kill("SIGKILL");
+  }
 };
 
 export const invokeServerFn = async (

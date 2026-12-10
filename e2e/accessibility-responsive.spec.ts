@@ -74,7 +74,33 @@ const assertVisibleFocus = async (page: Page) => {
   expect(focusStyle.outlineColor).not.toBe("rgba(0, 0, 0, 0)");
 };
 
-const tabTo = async (page: Page, target: Locator, maxTabs = 80) => {
+const assertFieldErrorAnnounced = async (
+  input: Locator,
+  expectedMessage: string | RegExp
+) => {
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  const describedBy = await input.getAttribute("aria-describedby");
+  if (describedBy === null || describedBy.length === 0) {
+    throw new Error("Expected aria-describedby on invalid input.");
+  }
+  const alertTexts = await input.evaluate((_, rawIds) => {
+    const ids = rawIds.split(/\s+/u).filter(Boolean);
+    return ids
+      .map((id) => document.querySelector(`#${id}`))
+      .filter((node) => node !== null && node.getAttribute("role") === "alert")
+      .map((node) => node?.textContent ?? "");
+  }, describedBy);
+  expect(alertTexts.length).toBeGreaterThan(0);
+  const combined = alertTexts.join("\n");
+  if (typeof expectedMessage === "string") {
+    expect(combined).toContain(expectedMessage);
+  } else {
+    expect(combined).toMatch(expectedMessage);
+  }
+};
+
+const tabTo = async (page: Page, target: Locator, maxTabs = 160) => {
+  await expect(target).toBeEnabled();
   for (let step = 0; step < maxTabs; step += 1) {
     const reached = await target.evaluate(
       (element) => element === document.activeElement
@@ -88,8 +114,7 @@ const tabTo = async (page: Page, target: Locator, maxTabs = 80) => {
 };
 
 const activateByKeyboard = async (page: Page, target: Locator) => {
-  await expect(target).toBeEnabled();
-  await target.focus();
+  await tabTo(page, target);
   await assertVisibleFocus(page);
   await page.keyboard.press("Enter");
 };
@@ -191,12 +216,9 @@ const verifySignInAndUnavailableReport = async (page: Page) => {
     page,
     page.getByRole("button", { name: "Sign in", exact: true })
   );
-  await expect(page.getByRole("alert")).toContainText(
+  await assertFieldErrorAnnounced(
+    page.getByLabel("Email", { exact: true }),
     "Email or password is incorrect"
-  );
-  await expect(page.getByLabel("Email", { exact: true })).toHaveAttribute(
-    "aria-invalid",
-    "true"
   );
   await assertWcagAndReflow(page);
 };
@@ -208,9 +230,10 @@ const verifyManagerWorkspace = async (page: Page) => {
     page,
     page.getByRole("button", { name: "Create Activity Template", exact: true })
   );
-  await expect(
-    page.getByText("Enter a template name.", { exact: true })
-  ).toBeVisible();
+  await assertFieldErrorAnnounced(
+    page.getByRole("textbox", { name: "Name", exact: true }),
+    "Enter a template name."
+  );
   await assertWcagAndReflow(page);
 
   await createTemplateByKeyboard(page, {
@@ -237,6 +260,9 @@ const verifyManagerWorkspace = async (page: Page) => {
     minimum: "5",
     maximum: "30",
   });
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await assertWcagAndReflow(page);
 
   const retireRow = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "A11y Temp Retire", exact: true }),
@@ -305,7 +331,8 @@ const startHabitByKeyboard = async (
       name: weekday,
       exact: true,
     });
-    await checkbox.focus();
+    await tabTo(page, checkbox);
+    await assertVisibleFocus(page);
     await page.keyboard.press("Space");
   }
   await activateByKeyboard(
@@ -410,14 +437,14 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
     page,
     studyStartForm.getByRole("button", { name: "Start Habit", exact: true })
   );
-  await expect(
-    studyStartForm.getByText(
-      "Daily Target must be a whole number from 5 to 1,440 minutes."
-    )
-  ).toBeVisible();
-  await expect(
-    studyStartForm.getByText("Choose at least one weekday, with no duplicates.")
-  ).toBeVisible();
+  await assertFieldErrorAnnounced(
+    studyStartForm.getByRole("textbox", { name: "Daily Target", exact: true }),
+    "Daily Target must be a whole number from 5 to 1,440 minutes."
+  );
+  await assertFieldErrorAnnounced(
+    studyStartForm.getByRole("checkbox", { name: "Monday", exact: true }),
+    "Choose at least one weekday, with no duplicates."
+  );
   await assertWcagAndReflow(page);
   await activateByKeyboard(page, studyTemplateBtn);
 
@@ -448,9 +475,9 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
     page,
     studyTodayCard.getByRole("button", { name: "Save entry" })
   );
-  await expect(studyTodayCard.getByLabel("Amount (minutes)")).toHaveAttribute(
-    "aria-invalid",
-    "true"
+  await assertFieldErrorAnnounced(
+    studyTodayCard.getByLabel("Amount (minutes)"),
+    "Amount must be a whole number from 5 to 45 minutes."
   );
   await assertWcagAndReflow(page);
 
@@ -492,6 +519,11 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
   await expect(countsTodayCard.getByRole("status")).toContainText(
     "Saved 1,000,000 counts."
   );
+  await expect(
+    countsTodayCard.getByRole("progressbar", {
+      name: "A11y High Counts daily progress",
+    })
+  ).toHaveAttribute("aria-valuetext", "1,000,000 of 1,000,000 counts (100%)");
 
   const habitsRegion = page.getByRole("region", {
     name: "Your Habits",
@@ -508,9 +540,10 @@ const verifyParticipantWorkspaceAndForms = async (page: Page) => {
     page,
     studyHabitItem.getByRole("button", { name: "Save Reminder", exact: true })
   );
-  await expect(
-    studyHabitItem.getByText(/Enter a valid local time/u)
-  ).toBeVisible();
+  await assertFieldErrorAnnounced(
+    studyHabitItem.getByLabel(/Reminder time/u),
+    /Enter a valid local time/u
+  );
   await assertWcagAndReflow(page);
   await studyHabitItem.getByLabel(/Reminder time/u).fill("18:00");
   await activateByKeyboard(
@@ -622,7 +655,10 @@ const verifyHistoryAndReportPages = async (
       exact: true,
     })
   );
-  await expect(amountField).toHaveAttribute("aria-invalid", "true");
+  await assertFieldErrorAnnounced(
+    amountField,
+    "Amount must be a whole number from 5 to 45 minutes."
+  );
   await assertWcagAndReflow(page);
   await activateByKeyboard(
     page,
@@ -683,9 +719,12 @@ const verifyHistoryAndReportPages = async (
   if (countsOptionValue === null) {
     throw new Error("Expected A11y High Counts option in report filter.");
   }
+  await tabTo(page, habitSelect);
+  await assertVisibleFocus(page);
   await habitSelect.selectOption(countsOptionValue);
   const periodSelect = page.getByRole("combobox", { name: "Period" });
-  await periodSelect.focus();
+  await tabTo(page, periodSelect);
+  await assertVisibleFocus(page);
   await page.keyboard.press("3");
   await expect(periodSelect).toHaveValue("30");
   await page.keyboard.press("Tab");
@@ -707,6 +746,30 @@ const verifyHistoryAndReportPages = async (
   if (historyUrl === null) {
     throw new Error("Expected View history link on report page.");
   }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const desktopPeriod = page.getByRole("combobox", { name: "Period" });
+  await tabTo(page, desktopPeriod);
+  await assertVisibleFocus(page);
+  await page.keyboard.press("7");
+  await expect(desktopPeriod).toHaveValue("7");
+  await page.keyboard.press("Tab");
+  const desktopApply = page.getByRole("button", { name: "Apply filters" });
+  await expect(desktopApply).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("region", { name: "Period totals" })
+  ).toContainText("7 calendar dates");
+  await assertWcagAndReflow(page);
+
+  await activateByKeyboard(
+    page,
+    page.getByRole("link", { name: "View history" })
+  );
+  await expect(page).toHaveTitle("Habit history · Habitarc");
+  await expect(page.getByRole("heading", { name: /history$/u })).toBeVisible();
+  await assertWcagAndReflow(page);
+
   return { historyUrl, highCountsReportUrl };
 };
 
@@ -729,10 +792,21 @@ const verifyZoomAndTextResize = async (
     ).toBeEnabled();
     const today = zoomPage.getByRole("region", { name: "Today", exact: true });
     await expect(today).toBeVisible();
+    const studyToday = today.getByRole("listitem").filter({
+      has: zoomPage.getByRole("heading", { name: "A11y Focus Study" }),
+    });
     await activateByKeyboard(
       zoomPage,
-      today.getByRole("button", { name: "Add entry" }).first()
+      studyToday.getByRole("button", { name: "Add entry" })
     );
+    await studyToday.getByLabel("Amount (minutes)").fill("5");
+    await activateByKeyboard(
+      zoomPage,
+      studyToday.getByRole("button", { name: "Save entry" })
+    );
+    await expect(
+      studyToday.getByRole("status").filter({ hasText: "Saved 5 minutes." })
+    ).toBeVisible();
     await assertWcagAndReflow(zoomPage);
 
     await zoomPage.goto(historyUrl);
@@ -751,6 +825,18 @@ const verifyZoomAndTextResize = async (
     await expect(
       zoomPage.getByRole("heading", { name: /progress report$/u })
     ).toBeVisible();
+    const zoomPeriod = zoomPage.getByRole("combobox", { name: "Period" });
+    await tabTo(zoomPage, zoomPeriod);
+    await assertVisibleFocus(zoomPage);
+    await zoomPage.keyboard.press("7");
+    await expect(zoomPeriod).toHaveValue("7");
+    await activateByKeyboard(
+      zoomPage,
+      zoomPage.getByRole("button", { name: "Apply filters" })
+    );
+    await expect(
+      zoomPage.getByRole("region", { name: "Period totals" })
+    ).toContainText("7 calendar dates");
     await assertWcagAndReflow(zoomPage);
   } finally {
     await zoomContext.close();
