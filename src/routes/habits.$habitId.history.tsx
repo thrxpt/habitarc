@@ -25,7 +25,7 @@ const loadHistory = async (query: { habitId: string; before?: string }) => {
 const HistoryUnavailable = () => (
   <main className="compact:px-6 compact:py-10 mx-auto max-w-[1240px] px-12 py-16">
     <PageHeading>History unavailable</PageHeading>
-    <Link to="/" className="underline">
+    <Link to="/" className="inline-flex min-h-6 items-center py-0.5 underline">
       Back to workspace
     </Link>
   </main>
@@ -61,13 +61,16 @@ const HistoryPage = () => {
         aria-label="Habit navigation"
         className="mb-6 flex flex-wrap gap-x-4 gap-y-2 text-sm"
       >
-        <Link to="/" className="underline">
+        <Link
+          to="/"
+          className="inline-flex min-h-6 items-center py-0.5 underline"
+        >
           Back to workspace
         </Link>
         <Link
           to="/reports"
           search={{ habitId: history.habitId }}
-          className="underline"
+          className="inline-flex min-h-6 items-center py-0.5 underline"
         >
           View progress report
         </Link>
@@ -104,7 +107,7 @@ const HistoryPage = () => {
               to="/habits/$habitId/history"
               params={params}
               search={{}}
-              className="underline"
+              className="inline-flex min-h-6 items-center py-0.5 underline"
             >
               Latest dates
             </Link>
@@ -114,7 +117,7 @@ const HistoryPage = () => {
               to="/habits/$habitId/history"
               params={params}
               search={{ before: history.nextBefore }}
-              className="underline"
+              className="inline-flex min-h-6 items-center py-0.5 underline"
             >
               Older dates
             </Link>
@@ -126,6 +129,7 @@ const HistoryPage = () => {
 };
 
 export const Route = createFileRoute("/habits/$habitId/history")({
+  head: () => ({ meta: [{ title: "Habit history · Habitarc" }] }),
   validateSearch: (search: Record<string, unknown>): { before?: string } =>
     isValidIsoDate(search.before) ? { before: search.before } : {},
   loaderDeps: ({ search: { before } }) => ({ before }),

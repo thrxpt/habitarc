@@ -66,14 +66,12 @@ const fieldVariants = cva(
   }
 );
 
-// Retain shadcn's fieldset wrapper. Single controls use FieldLabel for their name;
-// related control groups use FieldSet with FieldLegend. Screen-reader review is pending.
 const Field = ({
   className,
   orientation = "vertical",
   ...props
-}: React.ComponentProps<"fieldset"> & VariantProps<typeof fieldVariants>) => (
-  <fieldset
+}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) => (
+  <div
     data-slot="field"
     data-orientation={orientation}
     className={cn(fieldVariants({ orientation }), className)}

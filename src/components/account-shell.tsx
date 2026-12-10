@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -18,6 +19,7 @@ export const AccountShell = ({
   mainClassName?: string;
   children: ReactNode;
 }) => {
+  const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,7 +41,13 @@ export const AccountShell = ({
 
   return (
     <div className="compact:px-6 mx-auto flex min-h-svh max-w-[1240px] flex-col px-12">
-      <header className="compact:min-h-22 flex min-h-28 items-center justify-between gap-6 border-b">
+      <a
+        href="#main-content"
+        className="bg-card text-foreground sr-only rounded-lg border px-4 py-2 font-medium underline focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50"
+      >
+        Skip to main content
+      </a>
+      <header className="compact:min-h-22 flex min-h-28 flex-wrap items-center justify-between gap-6 border-b py-4">
         <a
           className="text-3xl leading-normal font-[750] tracking-[-0.04em] no-underline"
           href="/"
@@ -54,7 +62,7 @@ export const AccountShell = ({
           <Button
             variant="outline"
             size="lg"
-            disabled={pending}
+            disabled={pending || !hydrated}
             onClick={() => {
               void signOut();
             }}
@@ -64,7 +72,11 @@ export const AccountShell = ({
           </Button>
         )}
       </header>
-      <main className={cn("flex-1", mainClassName)}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={cn("flex-1", mainClassName)}
+      >
         {signedIn && error && (
           <Alert variant="destructive" className="mb-4 max-w-2xl">
             <AlertDescription>{error}</AlertDescription>

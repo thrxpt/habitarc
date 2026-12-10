@@ -8,7 +8,7 @@ import type { MeasurementUnit } from "../templates";
 import { LifetimeStreaks } from "./lifetime-streaks";
 
 const selectClassName =
-  "border-input bg-card h-12 w-full min-w-0 rounded-lg border px-2.5 text-base md:text-sm";
+  "border-input bg-card focus-visible:border-ring focus-visible:outline-ring h-auto min-h-12 w-full min-w-0 rounded-lg border px-2.5 py-2 text-base focus-visible:outline-3 focus-visible:outline-offset-2 md:text-sm";
 
 const completionPercent = new Intl.NumberFormat("en-US", {
   style: "percent",
@@ -89,63 +89,65 @@ const DailyActivity = ({
   );
 
   return (
-    <table className="w-full border-y text-left text-sm tabular-nums">
-      <caption className="mb-3 caption-top text-left text-lg font-semibold">
-        Daily activity
-      </caption>
-      <thead className="text-muted-foreground border-b">
-        <tr>
-          <th className="py-2 pr-3" scope="col">
-            Date
-          </th>
-          <th className="w-[32%] py-2 pr-3" scope="col">
-            Activity
-          </th>
-          <th className="py-2" scope="col">
-            Completion
-          </th>
-        </tr>
-      </thead>
-      <tbody className="divide-y">
-        {days.map(({ date, progress }) => (
-          <tr key={date}>
-            <th
-              className="py-3 pr-3 align-top font-medium whitespace-nowrap"
-              scope="row"
-            >
-              <time dateTime={date}>{date}</time>
+    <div className="overflow-x-auto">
+      <table className="w-full border-y text-left text-sm tabular-nums">
+        <caption className="mb-3 caption-top text-left text-lg font-semibold">
+          Daily activity
+        </caption>
+        <thead className="text-muted-foreground border-b">
+          <tr>
+            <th className="py-2 pr-3" scope="col">
+              Date
             </th>
-            <td className="py-3 pr-3 align-top">
-              {progress.dailyTotal.toLocaleString("en-US")} {unit}
-              <span
-                aria-hidden="true"
-                className="bg-muted mt-1.5 block h-1.5 overflow-hidden rounded-full"
-              >
-                <span
-                  className="bg-primary block h-full"
-                  style={{
-                    width: `${(100 * progress.dailyTotal) / largestTotal}%`,
-                  }}
-                />
-              </span>
-            </td>
-            <td className="py-3 align-top">
-              {progress.dailyTarget === null ? (
-                "Not scheduled"
-              ) : (
-                <>
-                  {progress.completed ? "Completed" : "Missed"}
-                  <span className="text-muted-foreground block">
-                    {progress.percentage}% of{" "}
-                    {progress.dailyTarget.toLocaleString("en-US")} {unit}
-                  </span>
-                </>
-              )}
-            </td>
+            <th className="w-[32%] py-2 pr-3" scope="col">
+              Activity
+            </th>
+            <th className="py-2" scope="col">
+              Completion
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody className="divide-y">
+          {days.map(({ date, progress }) => (
+            <tr key={date}>
+              <th
+                className="py-3 pr-3 align-top font-medium whitespace-nowrap"
+                scope="row"
+              >
+                <time dateTime={date}>{date}</time>
+              </th>
+              <td className="py-3 pr-3 align-top">
+                {progress.dailyTotal.toLocaleString("en-US")} {unit}
+                <span
+                  aria-hidden="true"
+                  className="bg-muted mt-1.5 block h-1.5 overflow-hidden rounded-full"
+                >
+                  <span
+                    className="bg-primary block h-full"
+                    style={{
+                      width: `${(100 * progress.dailyTotal) / largestTotal}%`,
+                    }}
+                  />
+                </span>
+              </td>
+              <td className="py-3 align-top">
+                {progress.dailyTarget === null ? (
+                  "Not scheduled"
+                ) : (
+                  <>
+                    {progress.completed ? "Completed" : "Missed"}
+                    <span className="text-muted-foreground block">
+                      {progress.percentage}% of{" "}
+                      {progress.dailyTarget.toLocaleString("en-US")} {unit}
+                    </span>
+                  </>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 };
 

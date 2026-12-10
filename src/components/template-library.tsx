@@ -43,9 +43,11 @@ const TemplateSummary = ({
   <>
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       {asHeading ? (
-        <h3 className="text-lg font-[650]">{template.name}</h3>
+        <h3 className="text-lg font-[650] wrap-anywhere">{template.name}</h3>
       ) : (
-        <span className="text-lg font-[650]">{template.name}</span>
+        <span className="text-lg font-[650] wrap-anywhere">
+          {template.name}
+        </span>
       )}
       <span className="text-muted-foreground text-sm">{range}</span>
     </div>
@@ -203,7 +205,7 @@ export const TemplateLibrary = ({
                       selectTemplate(template);
                     }}
                     className={cn(
-                      "hover:bg-muted/50 focus-visible:ring-ring/50 w-full rounded-lg border px-4 py-4 text-left transition-colors outline-none focus-visible:ring-3",
+                      "hover:bg-muted/50 focus-visible:border-ring focus-visible:outline-ring w-full rounded-lg border px-4 py-4 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2",
                       isSelected
                         ? "border-primary bg-primary/5"
                         : "border-border bg-card"
