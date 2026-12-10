@@ -1,5 +1,4 @@
-/* eslint-disable no-await-in-loop, promise/avoid-new -- Sequential benchmark requests per virtual user and process/socket bridging. */
-import { spawn } from "node:child_process";
+/* eslint-disable no-await-in-loop -- Sequential benchmark requests per virtual user. */
 import type { ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -16,11 +15,13 @@ import { summarizeLatencies } from "./performance-metrics";
 import type { LatencySummary } from "./performance-metrics";
 import {
   allocatePort,
-  cookieFrom,
   invokeServerFn,
   loadProductionServerFunctionIds,
   readAt,
   readStringAt,
+  signInAccount,
+  sleep,
+  startProductionServer,
   stopChildProcessGroup,
 } from "./server-fn-client";
 import type { ServerFnEndpoint, ServerFunctionName } from "./server-fn-client";
@@ -37,13 +38,11 @@ const PRIMARY_DAILY_TARGET = 60;
 const MINUTES_ENTRY_MAXIMUM = 60;
 const COUNTS_ENTRY_MAXIMUM = 500;
 const ALL_WEEKDAYS_MASK = 127;
-const SERVER_POLL_INTERVAL_MS = 50;
 const SIGN_IN_THROTTLE_LIMIT = 10;
 const TARGET_RESPONSE_P95_MS = 1000;
 const SLOTS_PER_CYCLE = 10;
 const READ_SLOTS_COUNT = 7;
 const REMINDER_EVERY_HABIT_CYCLES = 10;
-const SERVER_READY_TIMEOUT_MS = 25_000;
 const WORKER_IP_OFFSET = 11;
 const OTHER_PARTICIPANT_IP = "198.51.100.51";
 const MANAGER_IP = "198.51.100.52";
@@ -168,44 +167,6 @@ const roundSummary = (summary: LatencySummary): LatencySummary => ({
   p99: Number(summary.p99.toFixed(2)),
   max: Number(summary.max.toFixed(2)),
 });
-
-const sleep = async (ms: number): Promise<void> => {
-  if (ms <= 0) {
-    return;
-  }
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-};
-
-const signInAccount = async (
-  endpoint: ServerFnEndpoint,
-  email: string,
-  password: string,
-  ip: string
-) => {
-  const start = performance.now();
-  const response = await fetch(`${endpoint.baseURL}/api/auth/sign-in/email`, {
-    method: "POST",
-    headers: {
-      origin: endpoint.trustedOrigin,
-      "sec-fetch-site": "same-origin",
-      "content-type": "application/json",
-      "x-forwarded-for": ip,
-    },
-    body: JSON.stringify({ email, password }),
-  });
-  await response.text();
-  const elapsedMs = performance.now() - start;
-  if (response.status !== 200) {
-    throw new Error(`Expected 200 signing in ${email}, got ${response.status}`);
-  }
-  return {
-    cookie: cookieFrom(response),
-    setCookieHeaders: response.headers.getSetCookie(),
-    elapsedMs,
-  };
-};
 
 const seedWorkload = async (
   pool: Pool,
@@ -380,86 +341,6 @@ const seedWorkload = async (
     seedDurationMs: Math.round(performance.now() - seedStart),
     counts: counts.rows[0],
   };
-};
-
-const startProductionServer = async (
-  port: number,
-  databaseURL: string,
-  trustedOrigin: string,
-  secret: string
-) => {
-  const startupStart = performance.now();
-  const baseURL = `http://127.0.0.1:${port}`;
-  const child = spawn(
-    "node",
-    [
-      "node_modules/srvx/bin/srvx.mjs",
-      "--prod",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--static",
-      "../client",
-      "dist/server/server.js",
-    ],
-    {
-      detached: true,
-      env: {
-        ...process.env,
-        NODE_ENV: "production",
-        PORT: String(port),
-        HOST: "127.0.0.1",
-        DATABASE_URL: databaseURL,
-        BETTER_AUTH_URL: trustedOrigin,
-        BETTER_AUTH_SECRET: secret,
-        K_SERVICE: "habitarc-verification",
-        NO_COLOR: "1",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    }
-  );
-  let serverLogs = "";
-  child.stdout?.on("data", (chunk: Buffer) => {
-    serverLogs += chunk.toString();
-  });
-  child.stderr?.on("data", (chunk: Buffer) => {
-    serverLogs += chunk.toString();
-  });
-  const stopped = new Promise<void>((resolve) => {
-    child.on("close", () => {
-      resolve();
-    });
-  });
-
-  let coldHomeAnonymousMs = 0;
-  const deadline = performance.now() + SERVER_READY_TIMEOUT_MS;
-  while (performance.now() < deadline) {
-    if (child.exitCode !== null) {
-      throw new Error(
-        `Production server exited early (${child.exitCode}): ${serverLogs}`
-      );
-    }
-    try {
-      const reqStart = performance.now();
-      const probe = await fetch(baseURL);
-      if (probe.status === 200) {
-        await probe.text();
-        coldHomeAnonymousMs = performance.now() - reqStart;
-        break;
-      }
-    } catch (error) {
-      if (!(error instanceof TypeError)) {
-        throw error;
-      }
-    }
-    await sleep(SERVER_POLL_INTERVAL_MS);
-  }
-  if (coldHomeAnonymousMs === 0) {
-    throw new Error(`Production server did not become ready: ${serverLogs}`);
-  }
-  const serverStartupMs = performance.now() - startupStart;
-  return { child, stopped, serverStartupMs, coldHomeAnonymousMs };
 };
 
 const measureColdFirstUse = async (
