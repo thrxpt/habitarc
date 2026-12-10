@@ -1,6 +1,6 @@
 # F12 — Final quality and assessed handoff
 
-Local AC-F12-1 verification passed at commit `81bf127e33828a25ebbc6bad0f78972fe4119c6f` (`81bf127`) on branch `test/integrated-quality-verification`. Live Cloud Run ingress checks, live screen-reader UAT, AC-F12-2 ([#19](https://github.com/thrxpt/habitarc/issues/19)), independent partner UAT (AC-F12-3), and AC-F12-4 ([#22](https://github.com/thrxpt/habitarc/issues/22)) remain pending.
+Local AC-F12-1 verification passed at commit `f9cb84bb1188de54e69e0e6c5c0d23e0db46419f` (`f9cb84b`) on branch `test/integrated-quality-verification`. Live Cloud Run ingress checks, live screen-reader UAT, AC-F12-2 ([#19](https://github.com/thrxpt/habitarc/issues/19)), independent partner UAT (AC-F12-3), and AC-F12-4 ([#22](https://github.com/thrxpt/habitarc/issues/22)) remain pending.
 
 Sprint 3. FR-12, NFR-01–08. Depends on all required features plus independent UAT and the separate maintenance exercise. Owner A leads final QA/evidence; B leads release packaging; both present together.
 
@@ -17,7 +17,7 @@ Read the [SRS](../../srs.md), [System-Level SDS](../../system-sds.md), [feature 
 
 ## Issue #18 integrated verification
 
-Issue [#18](https://github.com/thrxpt/habitarc/issues/18) ran on commit `81bf127e33828a25ebbc6bad0f78972fe4119c6f` (`81bf127`) on `2026-12-10`. The test environment ran PostgreSQL `17.10` (`postgres:17-alpine`), Node.js `v26.13.1`, Bun `1.4.4`, Vite+ `v1.6.0` (Vitest `v5.1.0`, Oxfmt `v0.78.0`, Oxlint `v1.93.0`), Playwright Chromium (`1.65.1`), and `@axe-core/playwright` (`^4.14.1`).
+Issue [#18](https://github.com/thrxpt/habitarc/issues/18) ran on commit `f9cb84bb1188de54e69e0e6c5c0d23e0db46419f` (`f9cb84b`) on `2026-12-10`. The test environment ran PostgreSQL `17.10` (`postgres:17-alpine`), Node.js `v26.13.1`, Bun `1.4.4`, Vite+ `v1.6.0` (Vitest `v5.1.0`, Oxfmt `v0.78.0`, Oxlint `v1.93.0`), Playwright Chromium (`1.65.1`), and `@axe-core/playwright` (`^4.14.1`).
 
 ### Suite runs on the tested commit
 
@@ -28,13 +28,13 @@ A grep scan across `tests/`, `e2e/`, `release-tests/`, and `deploy/tests/` for `
 | Format and lint | `vp check` | PASS | 159 files formatted, 0 errors or warnings across 93 files |
 | TypeScript | `vp run typecheck` | PASS | `tsc --noEmit` exited 0 |
 | Database schema | `vp exec drizzle-kit check` | PASS | Migrations match `src/server/schema.ts` |
-| Deploy scripts and smoke suite | `bash -n deploy/deploy.sh deploy/release.sh && bash deploy/tests/test-release.sh && python3 -m unittest discover -s deploy/tests -p 'test_smoke.py'` | PASS | Portal checks passed and 10 Python unit tests ran in 0.546 s (mock unauthenticated path logs `SKIP login: optional smoke credentials not configured`) |
-| Unit, UI, and integration tests | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/habitarc_auth_test vp test --run --passWithNoTests=false` | PASS | 17 files, 145 tests passed, 0 failed, 0 skipped in 11.31 s |
-| End-to-end and accessibility suite | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/habitarc_auth_test vp run test:e2e` | PASS | 13 tests passed across 1 worker in 38.0 s against `vp dev` (`e2e/server.ts`) |
-| Production build and Docker boot | `vp run build && docker build --build-arg REVISION="$(git rev-parse HEAD)" --tag habitarc:verify . && vp run test:image` | PASS | Client built in 299 ms, server built in 167 ms, and `release-tests/image.test.ts` passed (1 file, 1 test in 5.62 s) |
-| Production access and load run | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/habitarc_auth_test vp run verify:performance` | PASS | 53 access checks passed, 52,190 warm requests in 300 s, 0 unexpected errors, read p95 14.18 ms, write p95 12.22 ms |
+| Deploy scripts and smoke suite | `bash -n deploy/deploy.sh deploy/release.sh && bash deploy/tests/test-release.sh && python3 -m unittest discover -s deploy/tests -p 'test_smoke.py'` | PASS | Portal checks passed and 10 Python unit tests ran in 0.534 s (mock unauthenticated path logs `SKIP login: optional smoke credentials not configured`) |
+| Unit, UI, and integration tests | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/habitarc_auth_test vp test --run --passWithNoTests=false` | PASS | 17 files, 146 tests passed, 0 failed, 0 skipped in 11.09 s |
+| End-to-end and accessibility suite | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/habitarc_auth_test vp run test:e2e` | PASS | 13 tests passed across 1 worker in 37.8 s against `vp dev` (`e2e/server.ts`) |
+| Production build and Docker boot | `vp run build && docker build --build-arg REVISION="$(git rev-parse HEAD)" --tag habitarc:verify . && vp run test:image` | PASS | Client built in 305 ms, server built in 163 ms, and `release-tests/image.test.ts` passed (1 file, 1 test in 6.08 s) |
+| Production access and load run | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/habitarc_auth_test vp run verify:performance` | PASS | 53 access checks passed, 52,141 warm requests in 300 s, 0 unexpected errors, read p95 15.16 ms, write p95 12.18 ms |
 
-The 17 Vitest suites covered `tests/access-matrix.integration.test.ts` (1), `tests/account-date-refresh.test.tsx` (1), `tests/account-screen.test.tsx` (7), `tests/auth.integration.test.ts` (18), `tests/entries.integration.test.ts` (23), `tests/entries.unit.test.ts` (9), `tests/habits.integration.test.ts` (30), `tests/operator-error.unit.test.ts` (3), `tests/performance-metrics.unit.test.ts` (4), `tests/reports.unit.test.ts` (3), `tests/templates.integration.test.ts` (5), `tests/templates.unit.test.ts` (4), `tests/tracking.unit.test.ts` (5), `tests/workspace-habits.test.tsx` (18), `tests/workspace-report.test.tsx` (1), `tests/workspace-templates.test.tsx` (7), and `tests/workspace-today.test.tsx` (6).
+The 17 Vitest suites covered `tests/access-matrix.integration.test.ts` (1), `tests/account-date-refresh.test.tsx` (1), `tests/account-screen.test.tsx` (8), `tests/auth.integration.test.ts` (18), `tests/entries.integration.test.ts` (23), `tests/entries.unit.test.ts` (9), `tests/habits.integration.test.ts` (30), `tests/operator-error.unit.test.ts` (3), `tests/performance-metrics.unit.test.ts` (4), `tests/reports.unit.test.ts` (3), `tests/templates.integration.test.ts` (5), `tests/templates.unit.test.ts` (4), `tests/tracking.unit.test.ts` (5), `tests/workspace-habits.test.tsx` (18), `tests/workspace-report.test.tsx` (1), `tests/workspace-templates.test.tsx` (7), and `tests/workspace-today.test.tsx` (6).
 
 ### Access and session matrix
 
@@ -55,35 +55,35 @@ Fixes landed across components and routes during `#18`:
 - Replaced `<fieldset>` with `<div data-slot="field">` for single labeled inputs in [src/components/ui/field.tsx](../../../src/components/ui/field.tsx) while keeping `FieldSet` and `<legend>` for control groups, and updated [tests/account-screen.test.tsx](../../../tests/account-screen.test.tsx).
 - Deepened `--ring` from `#648b72` to `#3d6b52` with a `3 px` focus offset in [src/styles.css](../../../src/styles.css) and applied `focus-visible:outline-3` across [button.tsx](../../../src/components/ui/button.tsx), [input.tsx](../../../src/components/ui/input.tsx), [checkbox.tsx](../../../src/components/ui/checkbox.tsx), [template-form.tsx](../../../src/components/template-form.tsx), [template-library.tsx](../../../src/components/template-library.tsx), and [report-panel.tsx](../../../src/components/report-panel.tsx).
 - Changed `transition-all` to `transition-colors` on `Button` in [src/components/ui/button.tsx](../../../src/components/ui/button.tsx) to eliminate a transient `3.75:1` contrast violation after form submission, switched fixed control heights to `h-auto min-h-*`, and enabled wrapped button text.
-- Added the `"Skip to main content"` link and wrapped header in [account-shell.tsx](../../../src/components/account-shell.tsx), added `wrap-anywhere` on headings in [page-heading.tsx](../../../src/components/page-heading.tsx), [today-panel.tsx](../../../src/components/today-panel.tsx), [habit-list.tsx](../../../src/components/habit-list.tsx), and [template-library.tsx](../../../src/components/template-library.tsx), wrapped the `Daily activity` table in `overflow-x-auto` in [report-panel.tsx](../../../src/components/report-panel.tsx), added client validation with `noValidate` in `EntryCorrectionForm` in [history-panel.tsx](../../../src/components/history-panel.tsx), set the document title on [habits.$habitId.history.tsx](../../../src/routes/habits.$habitId.history.tsx), and applied `min-h-6` sizing to navigation and reload links across components and routes.
+- Added the `"Skip to main content"` link, wrapped header, and `useHydrated()` sign-out guard (`disabled={pending || !hydrated}`) in [account-shell.tsx](../../../src/components/account-shell.tsx) with an SSR regression test in [account-screen.test.tsx](../../../tests/account-screen.test.tsx), added `wrap-anywhere` on headings in [page-heading.tsx](../../../src/components/page-heading.tsx), [today-panel.tsx](../../../src/components/today-panel.tsx), [habit-list.tsx](../../../src/components/habit-list.tsx), and [template-library.tsx](../../../src/components/template-library.tsx), wrapped the `Daily activity` table in `overflow-x-auto` in [report-panel.tsx](../../../src/components/report-panel.tsx), added client validation with `noValidate` in `EntryCorrectionForm` in [history-panel.tsx](../../../src/components/history-panel.tsx), set the document title on [habits.$habitId.history.tsx](../../../src/routes/habits.$habitId.history.tsx), and applied `min-h-6` sizing to navigation and reload links across components and routes.
 
 ### Load and response measurements
 
-`vp run verify:performance` started the production build (`node node_modules/srvx/bin/srvx.mjs --prod ... dist/server/server.js`) against an isolated PostgreSQL `17.10` database created via `TEST_DATABASE_URL`, with Drizzle migrations applied and `ANALYZE` run after seeding `12` users, `10` templates, `101` habits, `101` goal revisions, and `1,000,001` `activity_entry` rows (`10,000` entries per Habit across 10 benchmark Participants plus 1 cross-Participant entry, seeded in `8,784 ms`). After a 5 s warmup, 10 concurrent authenticated Participants ran mixed read and write loops with `50 ms` think time for `300 s`.
+`vp run verify:performance` started the production build (`node node_modules/srvx/bin/srvx.mjs --prod ... dist/server/server.js`) against an isolated PostgreSQL `17.10` database created via `TEST_DATABASE_URL`, with Drizzle migrations applied and `ANALYZE` run after seeding `12` users, `10` templates, `101` habits, `101` goal revisions, and `1,000,001` `activity_entry` rows (`10,000` entries per Habit across 10 benchmark Participants plus 1 cross-Participant entry, seeded in `7,692 ms`). After a 5 s warmup, 10 concurrent authenticated Participants ran mixed read and write loops with `50 ms` think time for `300 s`.
 
-Cold first-use timings were measured before the warmup loop: server startup ready `499.44 ms`, anonymous `GET /` `391.29 ms`, `POST /api/auth/sign-in/email` `66.18 ms`, authenticated `GET /` `24.92 ms`, first `getTrackingWorkspace` `6.86 ms`, first `getHistory` `11.85 ms`, first 30-day `getReport` `7.62 ms`, and first `createEntry` `6.55 ms`.
+Cold first-use timings were measured before the warmup loop: server startup ready `455.72 ms`, anonymous `GET /` `349.3 ms`, `POST /api/auth/sign-in/email` `64.06 ms`, authenticated `GET /` `23.34 ms`, first `getTrackingWorkspace` `7.18 ms`, first `getHistory` `13.85 ms`, first 30-day `getReport` `7.98 ms`, and first `createEntry` `6.58 ms`.
 
-Over the 300 s warm window, the 10 concurrent users completed `52,190` requests with `0` unexpected errors. Aggregate warm reads (`36,178` requests) measured `min 0.96 ms`, `p50 7.1 ms`, `p95 14.18 ms`, `p99 18.17 ms`, and `max 100.6 ms` (`<= 1,000 ms` NFR target passed). Aggregate warm writes (`16,012` requests) measured `min 2.6 ms`, `p50 6.42 ms`, `p95 12.22 ms`, `p99 15.45 ms`, and `max 92.36 ms` (`<= 1,000 ms` NFR target passed).
+Over the 300 s warm window, the 10 concurrent users completed `52,141` requests with `0` unexpected errors. Aggregate warm reads (`36,139` requests) measured `min 0.94 ms`, `p50 7.1 ms`, `p95 15.16 ms`, `p99 20.37 ms`, and `max 43.39 ms` (`<= 1,000 ms` NFR target passed). Aggregate warm writes (`16,002` requests) measured `min 2.38 ms`, `p50 6.2 ms`, `p95 12.18 ms`, `p99 16.02 ms`, and `max 29.71 ms` (`<= 1,000 ms` NFR target passed).
 
 | Operation | Kind | Count | Min (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) |
 | --- | --- | --: | --: | --: | --: | --: | --: |
-| `listTemplates` | Read | 5,169 | 0.96 | 2.12 | 6.59 | 10.27 | 21.09 |
-| `listHabits` | Read | 5,168 | 2.49 | 5.72 | 11.56 | 14.92 | 92.48 |
-| `getToday` | Read | 5,168 | 2.71 | 6.24 | 12.49 | 16.53 | 91.45 |
-| `getTrackingWorkspace` | Read | 5,167 | 3.41 | 6.98 | 13.07 | 16.80 | 95.84 |
-| `getHistory` | Read | 5,170 | 7.16 | 11.47 | 18.12 | 22.36 | 100.60 |
-| `getReport_7d` | Read | 5,168 | 4.86 | 7.91 | 13.11 | 16.10 | 93.55 |
-| `getReport_30d` | Read | 5,168 | 4.46 | 7.99 | 13.22 | 16.61 | 93.56 |
-| `createEntry` | Write | 5,170 | 2.95 | 6.38 | 11.90 | 15.16 | 25.08 |
-| `updateEntry` | Write | 5,168 | 2.97 | 6.93 | 12.88 | 16.47 | 92.36 |
-| `deleteEntry` | Write | 5,164 | 2.67 | 6.17 | 11.84 | 15.08 | 91.05 |
-| `setReminder` | Write | 510 | 2.60 | 3.94 | 8.75 | 12.30 | 20.55 |
+| `listTemplates` | Read | 5,161 | 0.94 | 2.20 | 6.96 | 11.76 | 28.35 |
+| `listHabits` | Read | 5,164 | 2.47 | 5.59 | 10.99 | 14.15 | 43.26 |
+| `getToday` | Read | 5,164 | 2.71 | 5.98 | 12.25 | 15.97 | 43.39 |
+| `getTrackingWorkspace` | Read | 5,166 | 3.25 | 7.10 | 14.07 | 19.58 | 34.26 |
+| `getHistory` | Read | 5,161 | 7.21 | 12.12 | 20.39 | 25.22 | 36.15 |
+| `getReport_7d` | Read | 5,161 | 4.75 | 8.22 | 14.34 | 18.26 | 28.35 |
+| `getReport_30d` | Read | 5,162 | 4.73 | 7.99 | 13.41 | 16.88 | 23.50 |
+| `createEntry` | Write | 5,165 | 2.71 | 5.94 | 11.81 | 15.43 | 27.91 |
+| `updateEntry` | Write | 5,164 | 2.92 | 6.80 | 13.29 | 17.28 | 29.71 |
+| `deleteEntry` | Write | 5,163 | 2.70 | 6.09 | 11.61 | 15.35 | 28.15 |
+| `setReminder` | Write | 510 | 2.38 | 3.96 | 9.88 | 13.29 | 17.15 |
 
 ## Verification ledger
 
 | Requirement ID | Feature/AC/STS | Actual test file/name or measurement | Execution status | Commit | Evidence | Tester | Date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| FR-12, NFR-01 to NFR-08 | AC-F12-1 / STS-F12-1 | `vp check`, `vp run typecheck`, `vp exec drizzle-kit check`, deploy contract + `test_smoke.py` (10 tests), `vp test --run` (17 files, 145 tests), `vp run test:e2e` (13 tests), `vp run test:image` (1 test), `vp run verify:performance` (53 prod access checks, 52,190 requests, read p95 `14.18 ms`, write p95 `12.22 ms`, 0 errors) | PASS (local automated release, live Cloud Run #22 and live screen-reader UAT pending) | `81bf127` | [access-matrix.integration.test.ts](../../../tests/access-matrix.integration.test.ts), [accessibility-responsive.spec.ts](../../../e2e/accessibility-responsive.spec.ts), [verify-performance.ts](../../../scripts/verify-performance.ts), [performance-metrics.ts](../../../scripts/performance-metrics.ts) | Owner A | 2026-12-10 |
+| FR-12, NFR-01 to NFR-08 | AC-F12-1 / STS-F12-1 | `vp check`, `vp run typecheck`, `vp exec drizzle-kit check`, deploy contract + `test_smoke.py` (10 tests), `vp test --run` (17 files, 146 tests), `vp run test:e2e` (13 tests), `vp run test:image` (1 test), `vp run verify:performance` (53 prod access checks, 52,141 requests, read p95 `15.16 ms`, write p95 `12.18 ms`, 0 errors) | PASS (local automated release, live Cloud Run #22 and live screen-reader UAT pending) | `f9cb84b` | [access-matrix.integration.test.ts](../../../tests/access-matrix.integration.test.ts), [accessibility-responsive.spec.ts](../../../e2e/accessibility-responsive.spec.ts), [verify-performance.ts](../../../scripts/verify-performance.ts), [performance-metrics.ts](../../../scripts/performance-metrics.ts) | Owner A | 2026-12-10 |
 | NFR-06 | AC-F12-2 / STS-F12-2 | Isolated backup restoration drill ([#19](https://github.com/thrxpt/habitarc/issues/19)) | PENDING | None | None | None | None |
 | FR-12 | AC-F12-3 / STS-F12-3 | Independent partner UAT execution and re-test | PENDING | None | None | None | None |
 | FR-12 | AC-F12-4 / STS-F12-4 | Final DoD review, Cloud Run release, and grading artifacts ([#22](https://github.com/thrxpt/habitarc/issues/22)) | PENDING | None | None | None | None |
