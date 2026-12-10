@@ -21,6 +21,7 @@
     "accounts:provision": "vpx scripts/provision.ts",
     "accounts:local": "vpx scripts/local-accounts.ts",
     "verify:performance": "vpx scripts/verify-performance.ts",
+    "verify:recovery": "vpx scripts/verify-backup-recovery.ts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:image": "vp test --config vite.image.config.ts --run --passWithNoTests=false",

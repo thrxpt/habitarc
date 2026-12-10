@@ -1,4 +1,5 @@
-/* eslint-disable promise/avoid-new -- Bridge Node socket binding for ephemeral test ports. */
+/* eslint-disable no-await-in-loop, promise/avoid-new -- Bridge Node socket binding and startup polling for ephemeral test servers. */
+import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -221,6 +222,130 @@ export const loadProductionServerFunctionIds = async (
   }
   assertCompleteServerFnIds(ids, distServerDir);
   return ids;
+};
+
+export const sleep = async (ms: number): Promise<void> => {
+  if (ms <= 0) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+};
+
+const SERVER_POLL_INTERVAL_MS = 50;
+const SERVER_READY_TIMEOUT_MS = 25_000;
+
+/** Start the compiled production server on a loopback port and wait until GET / returns 200. */
+export const startProductionServer = async (
+  port: number,
+  databaseURL: string,
+  trustedOrigin: string,
+  secret: string,
+  serviceName = "habitarc-verification"
+) => {
+  const startupStart = performance.now();
+  const baseURL = `http://127.0.0.1:${port}`;
+  const child = spawn(
+    "node",
+    [
+      "node_modules/srvx/bin/srvx.mjs",
+      "--prod",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      "--static",
+      "../client",
+      "dist/server/server.js",
+    ],
+    {
+      detached: true,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        PORT: String(port),
+        HOST: "127.0.0.1",
+        DATABASE_URL: databaseURL,
+        BETTER_AUTH_URL: trustedOrigin,
+        BETTER_AUTH_SECRET: secret,
+        K_SERVICE: serviceName,
+        NO_COLOR: "1",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
+  let serverLogs = "";
+  child.stdout?.on("data", (chunk: Buffer) => {
+    serverLogs += chunk.toString();
+  });
+  child.stderr?.on("data", (chunk: Buffer) => {
+    serverLogs += chunk.toString();
+  });
+  const stopped = new Promise<void>((resolve) => {
+    child.on("close", () => {
+      resolve();
+    });
+  });
+
+  let coldHomeAnonymousMs = 0;
+  const deadline = performance.now() + SERVER_READY_TIMEOUT_MS;
+  while (performance.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(
+        `Production server exited early (${child.exitCode}): ${serverLogs}`
+      );
+    }
+    try {
+      const reqStart = performance.now();
+      const probe = await fetch(baseURL);
+      if (probe.status === 200) {
+        await probe.text();
+        coldHomeAnonymousMs = performance.now() - reqStart;
+        break;
+      }
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
+    }
+    await sleep(SERVER_POLL_INTERVAL_MS);
+  }
+  if (coldHomeAnonymousMs === 0) {
+    throw new Error(`Production server did not become ready: ${serverLogs}`);
+  }
+  const serverStartupMs = performance.now() - startupStart;
+  return { child, stopped, serverStartupMs, coldHomeAnonymousMs };
+};
+
+/** Sign in via Better Auth email/password and return cookie string, Set-Cookie headers, and latency. */
+export const signInAccount = async (
+  endpoint: ServerFnEndpoint,
+  email: string,
+  password: string,
+  ip: string
+) => {
+  const start = performance.now();
+  const response = await fetch(`${endpoint.baseURL}/api/auth/sign-in/email`, {
+    method: "POST",
+    headers: {
+      origin: endpoint.trustedOrigin,
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+      "x-forwarded-for": ip,
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  await response.text();
+  const elapsedMs = performance.now() - start;
+  if (response.status !== 200) {
+    throw new Error(`Expected 200 signing in ${email}, got ${response.status}`);
+  }
+  return {
+    cookie: cookieFrom(response),
+    setCookieHeaders: response.headers.getSetCookie(),
+    elapsedMs,
+  };
 };
 
 export const stopChildProcessGroup = async (
