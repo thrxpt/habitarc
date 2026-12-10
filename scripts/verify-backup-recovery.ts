@@ -13,6 +13,8 @@ import { createDatabase } from "../src/server/database";
 import { migrate } from "../src/server/migrate";
 import { provisionAccounts } from "../src/server/provision";
 import {
+  ASSESSED_CLOUD_SQL_INSTANCE,
+  ASSESSED_CLOUD_SQL_PROJECT,
   assertIsolatedRecoveryTarget,
   compareMigrationJournal,
   computeRecoveryPointAgeHours,
@@ -44,16 +46,105 @@ const CORRUPT_ARCHIVE_BYTES = 64;
 const SECRET_BYTE_LENGTH = 48;
 const PASSWORD_BYTE_LENGTH = 24;
 const POOL_MAX_CONNECTIONS = 5;
+const GCLOUD_OPERATIONS_LIMIT = "25";
+const GCLOUD_BACKUPS_LIMIT = "5";
+const TRUSTED_ORIGIN = "https://habitarc.example";
 const SOURCE_MANAGER_IP = "198.51.100.81";
 const SOURCE_PARTICIPANT_A_IP = "198.51.100.82";
 const SOURCE_PARTICIPANT_B_IP = "198.51.100.83";
 const RESTORED_MANAGER_IP = "198.51.100.91";
 const RESTORED_PARTICIPANT_A_IP = "198.51.100.92";
 const RESTORED_PARTICIPANT_B_IP = "198.51.100.93";
-const GCLOUD_PROJECT = "cpe-se-course-2026";
-const GCLOUD_SQL_INSTANCE = "sd31d6c61-pg";
-const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
-const WEEKDAY_SCHEDULE = [1, 2, 3, 4, 5];
+
+const HTTP_STATUS = {
+  ok: 200,
+  unauthorized: 401,
+  forbidden: 403,
+  notFound: 404,
+} as const;
+
+const RECOVERY_FIXTURES = {
+  timezone: "Asia/Bangkok",
+  accounts: {
+    participantA: {
+      name: "Recovery Participant A",
+      email: "recovery-a@example.test",
+      role: "participant",
+    },
+    participantB: {
+      name: "Recovery Participant B",
+      email: "recovery-b@example.test",
+      role: "participant",
+    },
+    manager: {
+      name: "Recovery Manager",
+      email: "recovery-manager@example.test",
+      role: "program-manager",
+    },
+  },
+  templates: {
+    activeCount: 2,
+    totalCount: 3,
+    study: {
+      name: "Focused Study",
+      initialDescription: "Deep study blocks",
+      updatedDescription: "Deep study blocks for coursework",
+      unit: "minutes",
+      entryMinimum: 5,
+      entryMaximum: 60,
+      initialVersion: 1,
+      updatedVersion: 2,
+    },
+    walk: {
+      name: "Daily Walk",
+      description: "Outdoor walking steps",
+      unit: "counts",
+      entryMinimum: 10,
+      entryMaximum: 500,
+      version: 1,
+    },
+    retired: {
+      name: "Retired Stretch",
+      description: "Short stretch break",
+      unit: "minutes",
+      entryMinimum: 5,
+      entryMaximum: 30,
+      version: 1,
+    },
+  },
+  habits: {
+    participantAHabitCount: 2,
+    study: {
+      dailyTarget: 60,
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      reminderTime: "08:30",
+      expectedVersionBeforeReminder: 1,
+      expectedVersionBeforeRevision: 2,
+      expectedRestoredVersion: 3,
+      revisedTarget: 90,
+      revisedWeekdays: [1, 2, 3, 4, 5],
+      duplicateAttemptTarget: 45,
+      entry1Amount: 25,
+      entry2Amount: 35,
+      preRestoreDailyTotal: 60,
+      postRestoreEntryAmount: 15,
+      postRestoreDailyTotal: 75,
+      streaks: { current: 1, longest: 1 },
+    },
+    walk: {
+      dailyTarget: 300,
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      entryAmount: 250,
+    },
+    participantBStudy: {
+      dailyTarget: 30,
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      entryAmount: 30,
+      streaks: { current: 1, longest: 1 },
+    },
+  },
+  reportWindows: [7, 30],
+} as const;
 
 const REQUIRED_EXTENSIONS = ["btree_gist"] as const;
 const REQUIRED_TRIGGERS = [
@@ -77,6 +168,7 @@ interface CliOptions {
   postgresImage: string;
   outputPath?: string;
   auditGcloud: boolean;
+  requireCloudSqlReady: boolean;
 }
 
 interface CommandResult {
@@ -97,29 +189,43 @@ interface TableCounts {
   mutationReceipts: number;
 }
 
+interface AuthenticatedCaller {
+  endpoint: ServerFnEndpoint;
+  cookie: string;
+  ip: string;
+}
+
+interface ExpectedEntryAmount {
+  entryId: string;
+  amount: number;
+}
+
 interface SeededTemplates {
   studyTemplateId: string;
   walkTemplateId: string;
   archivedTemplateId: string;
 }
 
-interface SeededSnapshot extends SeededTemplates {
+interface SeededParticipantA {
   accountDate: string;
   tomorrowDate: string;
   participantACookie: string;
+  studyHabitId: string;
+  walkHabitId: string;
+  studyEntry1Id: string;
+  studyEntry1Key: string;
+  studyEntry2Id: string;
+  walkEntryId: string;
+}
+
+interface SeededSnapshot extends SeededTemplates, SeededParticipantA {
   accounts: {
     id: string;
     email: string;
     role: string;
     timezone: string;
   }[];
-  studyHabitId: string;
-  walkHabitId: string;
   participantBHabitId: string;
-  studyEntry1Id: string;
-  studyEntry1Key: string;
-  studyEntry2Id: string;
-  walkEntryId: string;
   participantBEntryId: string;
   counts: TableCounts;
 }
@@ -130,6 +236,7 @@ const parseCliOptions = (): CliOptions => {
       "postgres-image": { type: "string" },
       output: { type: "string" },
       "audit-gcloud": { type: "boolean" },
+      "require-cloud-sql-ready": { type: "boolean" },
     },
     strict: true,
   });
@@ -137,6 +244,7 @@ const parseCliOptions = (): CliOptions => {
     postgresImage: values["postgres-image"] ?? DEFAULT_POSTGRES_IMAGE,
     outputPath: values.output,
     auditGcloud: values["audit-gcloud"] ?? false,
+    requireCloudSqlReady: values["require-cloud-sql-ready"] ?? false,
   };
 };
 
@@ -394,14 +502,16 @@ const assertTableCountsEqual = (
 };
 
 const callCheckedServerFn = async (
-  endpoint: ServerFnEndpoint,
+  caller: AuthenticatedCaller,
   name: ServerFunctionName,
-  cookie: string,
-  ip: string,
   data?: unknown
 ) => {
-  const response = await invokeServerFn(endpoint, name, { cookie, ip, data });
-  if (response.status !== 200) {
+  const response = await invokeServerFn(caller.endpoint, name, {
+    cookie: caller.cookie,
+    ip: caller.ip,
+    data,
+  });
+  if (response.status !== HTTP_STATUS.ok) {
     throw new Error(
       `${name} failed with status ${response.status}: ${JSON.stringify(response.body)}`
     );
@@ -409,43 +519,63 @@ const callCheckedServerFn = async (
   return response.body;
 };
 
+const provisionRecoveryAccounts = async (
+  sourcePool: Pool,
+  secret: string,
+  password: string
+): Promise<void> => {
+  const { accounts, timezone } = RECOVERY_FIXTURES;
+  await provisionAccounts(
+    createDatabase(sourcePool),
+    { baseURL: TRUSTED_ORIGIN, secret, production: true, proxy: "cloud-run" },
+    [
+      { ...accounts.participantA, password, timezone },
+      { ...accounts.participantB, password, timezone },
+      { ...accounts.manager, password, timezone },
+    ]
+  );
+};
+
 const seedManagerTemplates = async (
   endpoint: ServerFnEndpoint,
   password: string
 ): Promise<SeededTemplates> => {
+  const { accounts, templates } = RECOVERY_FIXTURES;
   const manager = await signInAccount(
     endpoint,
-    "recovery-manager@example.test",
+    accounts.manager.email,
     password,
     SOURCE_MANAGER_IP
   );
-  const createdStudyTemplate = await callCheckedServerFn(
+  const caller: AuthenticatedCaller = {
     endpoint,
+    cookie: manager.cookie,
+    ip: SOURCE_MANAGER_IP,
+  };
+
+  const createdStudyTemplate = await callCheckedServerFn(
+    caller,
     "createTemplate",
-    manager.cookie,
-    SOURCE_MANAGER_IP,
     {
-      name: "Focused Study",
-      description: "Deep study blocks",
-      unit: "minutes",
-      entryMinimum: 5,
-      entryMaximum: 60,
+      name: templates.study.name,
+      description: templates.study.initialDescription,
+      unit: templates.study.unit,
+      entryMinimum: templates.study.entryMinimum,
+      entryMaximum: templates.study.entryMaximum,
     }
   );
   const studyTemplateId = readStringAt(createdStudyTemplate, ["result", "id"]);
   const updatedStudyTemplate = await callCheckedServerFn(
-    endpoint,
+    caller,
     "updateTemplate",
-    manager.cookie,
-    SOURCE_MANAGER_IP,
     {
       templateId: studyTemplateId,
-      templateVersion: 1,
-      name: "Focused Study",
-      description: "Deep study blocks for coursework",
-      unit: "minutes",
-      entryMinimum: 5,
-      entryMaximum: 60,
+      templateVersion: templates.study.initialVersion,
+      name: templates.study.name,
+      description: templates.study.updatedDescription,
+      unit: templates.study.unit,
+      entryMinimum: templates.study.entryMinimum,
+      entryMaximum: templates.study.entryMaximum,
     }
   );
   if (readStringAt(updatedStudyTemplate, ["result", "kind"]) !== "saved") {
@@ -453,31 +583,27 @@ const seedManagerTemplates = async (
   }
 
   const createdWalkTemplate = await callCheckedServerFn(
-    endpoint,
+    caller,
     "createTemplate",
-    manager.cookie,
-    SOURCE_MANAGER_IP,
     {
-      name: "Daily Walk",
-      description: "Outdoor walking steps",
-      unit: "counts",
-      entryMinimum: 10,
-      entryMaximum: 500,
+      name: templates.walk.name,
+      description: templates.walk.description,
+      unit: templates.walk.unit,
+      entryMinimum: templates.walk.entryMinimum,
+      entryMaximum: templates.walk.entryMaximum,
     }
   );
   const walkTemplateId = readStringAt(createdWalkTemplate, ["result", "id"]);
 
   const createdArchivedTemplate = await callCheckedServerFn(
-    endpoint,
+    caller,
     "createTemplate",
-    manager.cookie,
-    SOURCE_MANAGER_IP,
     {
-      name: "Retired Stretch",
-      description: "Short stretch break",
-      unit: "minutes",
-      entryMinimum: 5,
-      entryMaximum: 30,
+      name: templates.retired.name,
+      description: templates.retired.description,
+      unit: templates.retired.unit,
+      entryMinimum: templates.retired.entryMinimum,
+      entryMaximum: templates.retired.entryMaximum,
     }
   );
   const archivedTemplateId = readStringAt(createdArchivedTemplate, [
@@ -485,11 +611,12 @@ const seedManagerTemplates = async (
     "id",
   ]);
   const archivedTemplateResult = await callCheckedServerFn(
-    endpoint,
+    caller,
     "archiveTemplate",
-    manager.cookie,
-    SOURCE_MANAGER_IP,
-    { templateId: archivedTemplateId, templateVersion: 1 }
+    {
+      templateId: archivedTemplateId,
+      templateVersion: templates.retired.version,
+    }
   );
   if (readStringAt(archivedTemplateResult, ["result", "kind"]) !== "saved") {
     throw new Error("Expected saved kind archiving Retired Stretch template.");
@@ -497,23 +624,24 @@ const seedManagerTemplates = async (
   return { studyTemplateId, walkTemplateId, archivedTemplateId };
 };
 
-const seedParticipantTracking = async (
+const seedParticipantAHabitsAndEntries = async (
   endpoint: ServerFnEndpoint,
   password: string,
   templates: SeededTemplates
-) => {
+): Promise<SeededParticipantA> => {
+  const { accounts, templates: templateFixtures, habits } = RECOVERY_FIXTURES;
   const participantA = await signInAccount(
     endpoint,
-    "recovery-a@example.test",
+    accounts.participantA.email,
     password,
     SOURCE_PARTICIPANT_A_IP
   );
-  const workspace = await callCheckedServerFn(
+  const caller: AuthenticatedCaller = {
     endpoint,
-    "getTrackingWorkspace",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP
-  );
+    cookie: participantA.cookie,
+    ip: SOURCE_PARTICIPANT_A_IP,
+  };
+  const workspace = await callCheckedServerFn(caller, "getTrackingWorkspace");
   const accountDate = readStringAt(workspace, [
     "result",
     "habitWorkspace",
@@ -521,168 +649,90 @@ const seedParticipantTracking = async (
   ]);
   const tomorrowDate = addCalendarDays(accountDate, 1);
 
-  const studyHabitResp = await callCheckedServerFn(
-    endpoint,
-    "createHabit",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP,
-    {
-      templateId: templates.studyTemplateId,
-      templateVersion: 2,
-      dailyTarget: 60,
-      weekdays: ALL_WEEKDAYS,
-    }
-  );
+  const studyHabitResp = await callCheckedServerFn(caller, "createHabit", {
+    templateId: templates.studyTemplateId,
+    templateVersion: templateFixtures.study.updatedVersion,
+    dailyTarget: habits.study.dailyTarget,
+    weekdays: [...habits.study.weekdays],
+  });
   if (readStringAt(studyHabitResp, ["result", "kind"]) !== "created") {
     throw new Error("Expected created Focused Study habit.");
   }
   const studyHabitId = readStringAt(studyHabitResp, ["result", "habit", "id"]);
 
-  const walkHabitResp = await callCheckedServerFn(
-    endpoint,
-    "createHabit",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP,
-    {
-      templateId: templates.walkTemplateId,
-      templateVersion: 1,
-      dailyTarget: 300,
-      weekdays: ALL_WEEKDAYS,
-    }
-  );
+  const walkHabitResp = await callCheckedServerFn(caller, "createHabit", {
+    templateId: templates.walkTemplateId,
+    templateVersion: templateFixtures.walk.version,
+    dailyTarget: habits.walk.dailyTarget,
+    weekdays: [...habits.walk.weekdays],
+  });
   if (readStringAt(walkHabitResp, ["result", "kind"]) !== "created") {
     throw new Error("Expected created Daily Walk habit.");
   }
   const walkHabitId = readStringAt(walkHabitResp, ["result", "habit", "id"]);
 
-  const reminderResp = await callCheckedServerFn(
-    endpoint,
-    "setReminder",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP,
-    {
-      habitId: studyHabitId,
-      expectedVersion: 1,
-      reminderTime: "08:30",
-      requestKey: randomUUID(),
-    }
-  );
+  const reminderResp = await callCheckedServerFn(caller, "setReminder", {
+    habitId: studyHabitId,
+    expectedVersion: habits.study.expectedVersionBeforeReminder,
+    reminderTime: habits.study.reminderTime,
+    requestKey: randomUUID(),
+  });
   if (readStringAt(reminderResp, ["result", "kind"]) !== "saved") {
     throw new Error("Expected saved reminder.");
   }
 
-  const reviseResp = await callCheckedServerFn(
-    endpoint,
-    "reviseGoal",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP,
-    {
-      habitId: studyHabitId,
-      expectedVersion: 2,
-      effectiveFrom: tomorrowDate,
-      dailyTarget: 90,
-      weekdays: WEEKDAY_SCHEDULE,
-      requestKey: randomUUID(),
-    }
-  );
+  const reviseResp = await callCheckedServerFn(caller, "reviseGoal", {
+    habitId: studyHabitId,
+    expectedVersion: habits.study.expectedVersionBeforeRevision,
+    effectiveFrom: tomorrowDate,
+    dailyTarget: habits.study.revisedTarget,
+    weekdays: [...habits.study.revisedWeekdays],
+    requestKey: randomUUID(),
+  });
   if (readStringAt(reviseResp, ["result", "kind"]) !== "saved") {
     throw new Error("Expected saved goal revision.");
   }
 
   const studyEntry1Key = randomUUID();
-  const studyEntry1Resp = await callCheckedServerFn(
-    endpoint,
-    "createEntry",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP,
-    {
-      habitId: studyHabitId,
-      activityDate: accountDate,
-      amount: 25,
-      requestKey: studyEntry1Key,
-    }
-  );
+  const studyEntry1Resp = await callCheckedServerFn(caller, "createEntry", {
+    habitId: studyHabitId,
+    activityDate: accountDate,
+    amount: habits.study.entry1Amount,
+    requestKey: studyEntry1Key,
+  });
   const studyEntry1Id = readStringAt(studyEntry1Resp, [
     "result",
     "entry",
     "id",
   ]);
 
-  const studyEntry2Resp = await callCheckedServerFn(
-    endpoint,
-    "createEntry",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP,
-    {
-      habitId: studyHabitId,
-      activityDate: accountDate,
-      amount: 35,
-      requestKey: randomUUID(),
-    }
-  );
+  const studyEntry2Resp = await callCheckedServerFn(caller, "createEntry", {
+    habitId: studyHabitId,
+    activityDate: accountDate,
+    amount: habits.study.entry2Amount,
+    requestKey: randomUUID(),
+  });
   const studyEntry2Id = readStringAt(studyEntry2Resp, [
     "result",
     "entry",
     "id",
   ]);
-  if (readNumberAt(studyEntry2Resp, ["result", "dailyTotal"]) !== 60) {
-    throw new Error("Expected Focused Study Daily Total of 60.");
+  if (
+    readNumberAt(studyEntry2Resp, ["result", "dailyTotal"]) !==
+    habits.study.preRestoreDailyTotal
+  ) {
+    throw new Error(
+      `Expected Focused Study Daily Total of ${habits.study.preRestoreDailyTotal}.`
+    );
   }
 
-  const walkEntryResp = await callCheckedServerFn(
-    endpoint,
-    "createEntry",
-    participantA.cookie,
-    SOURCE_PARTICIPANT_A_IP,
-    {
-      habitId: walkHabitId,
-      activityDate: accountDate,
-      amount: 250,
-      requestKey: randomUUID(),
-    }
-  );
+  const walkEntryResp = await callCheckedServerFn(caller, "createEntry", {
+    habitId: walkHabitId,
+    activityDate: accountDate,
+    amount: habits.walk.entryAmount,
+    requestKey: randomUUID(),
+  });
   const walkEntryId = readStringAt(walkEntryResp, ["result", "entry", "id"]);
-
-  const participantB = await signInAccount(
-    endpoint,
-    "recovery-b@example.test",
-    password,
-    SOURCE_PARTICIPANT_B_IP
-  );
-  const bHabitResp = await callCheckedServerFn(
-    endpoint,
-    "createHabit",
-    participantB.cookie,
-    SOURCE_PARTICIPANT_B_IP,
-    {
-      templateId: templates.studyTemplateId,
-      templateVersion: 2,
-      dailyTarget: 30,
-      weekdays: ALL_WEEKDAYS,
-    }
-  );
-  const participantBHabitId = readStringAt(bHabitResp, [
-    "result",
-    "habit",
-    "id",
-  ]);
-  const bEntryResp = await callCheckedServerFn(
-    endpoint,
-    "createEntry",
-    participantB.cookie,
-    SOURCE_PARTICIPANT_B_IP,
-    {
-      habitId: participantBHabitId,
-      activityDate: accountDate,
-      amount: 30,
-      requestKey: randomUUID(),
-    }
-  );
-  const participantBEntryId = readStringAt(bEntryResp, [
-    "result",
-    "entry",
-    "id",
-  ]);
 
   return {
     accountDate,
@@ -690,13 +740,54 @@ const seedParticipantTracking = async (
     participantACookie: participantA.cookie,
     studyHabitId,
     walkHabitId,
-    participantBHabitId,
     studyEntry1Id,
     studyEntry1Key,
     studyEntry2Id,
     walkEntryId,
-    participantBEntryId,
   };
+};
+
+const seedParticipantBHabitAndEntry = async (
+  endpoint: ServerFnEndpoint,
+  password: string,
+  studyTemplateId: string,
+  accountDate: string
+): Promise<{ participantBHabitId: string; participantBEntryId: string }> => {
+  const { accounts, templates, habits } = RECOVERY_FIXTURES;
+  const participantB = await signInAccount(
+    endpoint,
+    accounts.participantB.email,
+    password,
+    SOURCE_PARTICIPANT_B_IP
+  );
+  const caller: AuthenticatedCaller = {
+    endpoint,
+    cookie: participantB.cookie,
+    ip: SOURCE_PARTICIPANT_B_IP,
+  };
+  const bHabitResp = await callCheckedServerFn(caller, "createHabit", {
+    templateId: studyTemplateId,
+    templateVersion: templates.study.updatedVersion,
+    dailyTarget: habits.participantBStudy.dailyTarget,
+    weekdays: [...habits.participantBStudy.weekdays],
+  });
+  const participantBHabitId = readStringAt(bHabitResp, [
+    "result",
+    "habit",
+    "id",
+  ]);
+  const bEntryResp = await callCheckedServerFn(caller, "createEntry", {
+    habitId: participantBHabitId,
+    activityDate: accountDate,
+    amount: habits.participantBStudy.entryAmount,
+    requestKey: randomUUID(),
+  });
+  const participantBEntryId = readStringAt(bEntryResp, [
+    "result",
+    "entry",
+    "id",
+  ]);
+  return { participantBHabitId, participantBEntryId };
 };
 
 const seedSourceJourney = async (
@@ -711,11 +802,22 @@ const seedSourceJourney = async (
     timezone: string;
   }>(`SELECT id, email, role, timezone FROM "user" ORDER BY email`);
   const templates = await seedManagerTemplates(endpoint, password);
-  const tracking = await seedParticipantTracking(endpoint, password, templates);
+  const participantA = await seedParticipantAHabitsAndEntries(
+    endpoint,
+    password,
+    templates
+  );
+  const participantB = await seedParticipantBHabitAndEntry(
+    endpoint,
+    password,
+    templates.studyTemplateId,
+    participantA.accountDate
+  );
   const counts = await queryTableCounts(sourcePool);
   return {
     ...templates,
-    ...tracking,
+    ...participantA,
+    ...participantB,
     accounts: accountRows.rows,
     counts,
   };
@@ -787,6 +889,7 @@ const verifyPreBackupSession = async (
   endpoint: ServerFnEndpoint,
   snapshot: SeededSnapshot
 ): Promise<void> => {
+  const { accounts, timezone } = RECOVERY_FIXTURES;
   const preBackupSessionResp = await fetch(
     `${endpoint.baseURL}/api/auth/get-session`,
     {
@@ -797,7 +900,7 @@ const verifyPreBackupSession = async (
       },
     }
   );
-  if (preBackupSessionResp.status !== 200) {
+  if (preBackupSessionResp.status !== HTTP_STATUS.ok) {
     throw new Error(
       `Pre-backup session failed after restore (${preBackupSessionResp.status}).`
     );
@@ -805,29 +908,30 @@ const verifyPreBackupSession = async (
   const preBackupSession: unknown = await preBackupSessionResp.json();
   if (
     readStringAt(preBackupSession, ["user", "email"]) !==
-      "recovery-a@example.test" ||
-    readStringAt(preBackupSession, ["user", "role"]) !== "participant" ||
-    readStringAt(preBackupSession, ["user", "timezone"]) !== "Asia/Bangkok"
+      accounts.participantA.email ||
+    readStringAt(preBackupSession, ["user", "role"]) !==
+      accounts.participantA.role ||
+    readStringAt(preBackupSession, ["user", "timezone"]) !== timezone
   ) {
     throw new Error("Restored session identity did not match Participant A.");
   }
 };
 
 const verifyRestoredTemplates = async (
-  endpoint: ServerFnEndpoint,
-  managerCookie: string,
+  managerCaller: AuthenticatedCaller,
   snapshot: SeededSnapshot,
   targetPool: Pool
 ): Promise<void> => {
+  const { templates } = RECOVERY_FIXTURES;
   const templatesResp = await callCheckedServerFn(
-    endpoint,
-    "listTemplates",
-    managerCookie,
-    RESTORED_MANAGER_IP
+    managerCaller,
+    "listTemplates"
   );
   const templateItems = readArrayAt(templatesResp, ["result", "items"]);
-  if (templateItems.length !== 2) {
-    throw new Error("Expected 2 active templates after restore.");
+  if (templateItems.length !== templates.activeCount) {
+    throw new Error(
+      `Expected ${templates.activeCount} active templates after restore.`
+    );
   }
   const studyTemplate = findByStringAt(
     templateItems,
@@ -837,8 +941,9 @@ const verifyRestoredTemplates = async (
   if (
     studyTemplate === undefined ||
     readStringAt(studyTemplate, ["description"]) !==
-      "Deep study blocks for coursework" ||
-    readNumberAt(studyTemplate, ["version"]) !== 2 ||
+      templates.study.updatedDescription ||
+    readNumberAt(studyTemplate, ["version"]) !==
+      templates.study.updatedVersion ||
     readAt(studyTemplate, ["measurementLocked"]) !== true
   ) {
     throw new Error("Restored Focused Study template metadata mismatch.");
@@ -854,23 +959,13 @@ const verifyRestoredTemplates = async (
 };
 
 const verifyHabitHistoryEntries = async (
-  endpoint: ServerFnEndpoint,
-  cookie: string,
-  ip: string,
+  caller: AuthenticatedCaller,
   habitId: string,
   accountDate: string,
-  expectedEntries: readonly [string, number][],
+  expectedEntries: readonly ExpectedEntryAmount[],
   expectedStreaks?: { current: number; longest: number }
 ): Promise<void> => {
-  const history = await callCheckedServerFn(
-    endpoint,
-    "getHistory",
-    cookie,
-    ip,
-    {
-      habitId,
-    }
-  );
+  const history = await callCheckedServerFn(caller, "getHistory", { habitId });
   if (
     expectedStreaks !== undefined &&
     (readNumberAt(history, ["result", "history", "streaks", "current"]) !==
@@ -892,7 +987,7 @@ const verifyHabitHistoryEntries = async (
   for (const entry of entries) {
     entryMap.set(readStringAt(entry, ["id"]), readNumberAt(entry, ["amount"]));
   }
-  for (const [entryId, amount] of expectedEntries) {
+  for (const { entryId, amount } of expectedEntries) {
     if (entryMap.get(entryId) !== amount) {
       throw new Error(
         `Entry ${entryId} expected ${amount}, got ${entryMap.get(entryId)}.`
@@ -902,31 +997,34 @@ const verifyHabitHistoryEntries = async (
 };
 
 const verifyRestoredTrackingAndReports = async (
-  endpoint: ServerFnEndpoint,
-  participantACookie: string,
+  participantACaller: AuthenticatedCaller,
   snapshot: SeededSnapshot
 ): Promise<void> => {
+  const { habits, reportWindows } = RECOVERY_FIXTURES;
   const workspace = await callCheckedServerFn(
-    endpoint,
-    "getTrackingWorkspace",
-    participantACookie,
-    RESTORED_PARTICIPANT_A_IP
+    participantACaller,
+    "getTrackingWorkspace"
   );
   const habitItems = readArrayAt(workspace, [
     "result",
     "habitWorkspace",
     "items",
   ]);
-  if (habitItems.length !== 2) {
-    throw new Error("Expected 2 Participant A habits after restore.");
+  if (habitItems.length !== habits.participantAHabitCount) {
+    throw new Error(
+      `Expected ${habits.participantAHabitCount} Participant A habits after restore.`
+    );
   }
   const studyHabit = findByStringAt(habitItems, ["id"], snapshot.studyHabitId);
   if (
     studyHabit === undefined ||
-    readNumberAt(studyHabit, ["version"]) !== 3 ||
-    readStringAt(studyHabit, ["reminderTime"]) !== "08:30" ||
-    readNumberAt(studyHabit, ["goal", "dailyTarget"]) !== 60 ||
-    readNumberAt(studyHabit, ["pendingGoal", "dailyTarget"]) !== 90 ||
+    readNumberAt(studyHabit, ["version"]) !==
+      habits.study.expectedRestoredVersion ||
+    readStringAt(studyHabit, ["reminderTime"]) !== habits.study.reminderTime ||
+    readNumberAt(studyHabit, ["goal", "dailyTarget"]) !==
+      habits.study.dailyTarget ||
+    readNumberAt(studyHabit, ["pendingGoal", "dailyTarget"]) !==
+      habits.study.revisedTarget ||
     readStringAt(studyHabit, ["pendingGoal", "effectiveFrom"]) !==
       snapshot.tomorrowDate
   ) {
@@ -935,43 +1033,38 @@ const verifyRestoredTrackingAndReports = async (
   const walkHabit = findByStringAt(habitItems, ["id"], snapshot.walkHabitId);
   if (
     walkHabit === undefined ||
-    readNumberAt(walkHabit, ["goal", "dailyTarget"]) !== 300
+    readNumberAt(walkHabit, ["goal", "dailyTarget"]) !== habits.walk.dailyTarget
   ) {
     throw new Error("Restored Daily Walk habit state mismatch.");
   }
 
   await verifyHabitHistoryEntries(
-    endpoint,
-    participantACookie,
-    RESTORED_PARTICIPANT_A_IP,
+    participantACaller,
     snapshot.studyHabitId,
     snapshot.accountDate,
     [
-      [snapshot.studyEntry1Id, 25],
-      [snapshot.studyEntry2Id, 35],
+      { entryId: snapshot.studyEntry1Id, amount: habits.study.entry1Amount },
+      { entryId: snapshot.studyEntry2Id, amount: habits.study.entry2Amount },
     ],
-    { current: 1, longest: 1 }
+    habits.study.streaks
   );
   await verifyHabitHistoryEntries(
-    endpoint,
-    participantACookie,
-    RESTORED_PARTICIPANT_A_IP,
+    participantACaller,
     snapshot.walkHabitId,
     snapshot.accountDate,
-    [[snapshot.walkEntryId, 250]]
+    [{ entryId: snapshot.walkEntryId, amount: habits.walk.entryAmount }]
   );
 
-  for (const windowDays of [7, 30] as const) {
-    const report = await callCheckedServerFn(
-      endpoint,
-      "getReport",
-      participantACookie,
-      RESTORED_PARTICIPANT_A_IP,
-      { habitId: snapshot.studyHabitId, windowDays }
-    );
+  for (const windowDays of reportWindows) {
+    const report = await callCheckedServerFn(participantACaller, "getReport", {
+      habitId: snapshot.studyHabitId,
+      windowDays,
+    });
     if (
-      readNumberAt(report, ["result", "report", "streaks", "current"]) !== 1 ||
-      readNumberAt(report, ["result", "report", "streaks", "longest"]) !== 1
+      readNumberAt(report, ["result", "report", "streaks", "current"]) !==
+        habits.study.streaks.current ||
+      readNumberAt(report, ["result", "report", "streaks", "longest"]) !==
+        habits.study.streaks.longest
     ) {
       throw new Error(`Restored ${windowDays}-day report streaks mismatch.`);
     }
@@ -979,40 +1072,45 @@ const verifyRestoredTrackingAndReports = async (
 };
 
 const verifyRestoredAccessAndMutations = async (
-  endpoint: ServerFnEndpoint,
-  participantACookie: string,
-  participantBCookie: string,
-  managerCookie: string,
+  participantACaller: AuthenticatedCaller,
+  participantBCaller: AuthenticatedCaller,
+  managerCaller: AuthenticatedCaller,
   snapshot: SeededSnapshot
-) => {
-  const crossRead = await invokeServerFn(endpoint, "getHistory", {
-    cookie: participantBCookie,
-    ip: RESTORED_PARTICIPANT_B_IP,
-    data: { habitId: snapshot.studyHabitId },
-  });
-  if (crossRead.status !== 404) {
-    throw new Error(`Expected cross-Participant 404, got ${crossRead.status}.`);
+): Promise<string> => {
+  const { templates, habits } = RECOVERY_FIXTURES;
+  const crossRead = await invokeServerFn(
+    participantBCaller.endpoint,
+    "getHistory",
+    {
+      cookie: participantBCaller.cookie,
+      ip: participantBCaller.ip,
+      data: { habitId: snapshot.studyHabitId },
+    }
+  );
+  if (crossRead.status !== HTTP_STATUS.notFound) {
+    throw new Error(
+      `Expected cross-Participant ${HTTP_STATUS.notFound}, got ${crossRead.status}.`
+    );
   }
 
-  const managerHabitDenied = await invokeServerFn(endpoint, "listHabits", {
-    cookie: managerCookie,
-    ip: RESTORED_MANAGER_IP,
-  });
-  if (managerHabitDenied.status !== 403) {
+  const managerHabitDenied = await invokeServerFn(
+    managerCaller.endpoint,
+    "listHabits",
+    { cookie: managerCaller.cookie, ip: managerCaller.ip }
+  );
+  if (managerHabitDenied.status !== HTTP_STATUS.forbidden) {
     throw new Error(
-      `Expected Program Manager listHabits 403, got ${managerHabitDenied.status}.`
+      `Expected Program Manager listHabits ${HTTP_STATUS.forbidden}, got ${managerHabitDenied.status}.`
     );
   }
 
   const replayResp = await callCheckedServerFn(
-    endpoint,
+    participantACaller,
     "createEntry",
-    participantACookie,
-    RESTORED_PARTICIPANT_A_IP,
     {
       habitId: snapshot.studyHabitId,
       activityDate: snapshot.accountDate,
-      amount: 25,
+      amount: habits.study.entry1Amount,
       requestKey: snapshot.studyEntry1Key,
     }
   );
@@ -1020,7 +1118,8 @@ const verifyRestoredAccessAndMutations = async (
     readStringAt(replayResp, ["result", "kind"]) !== "replayed" ||
     readStringAt(replayResp, ["result", "entry", "id"]) !==
       snapshot.studyEntry1Id ||
-    readNumberAt(replayResp, ["result", "dailyTotal"]) !== 60
+    readNumberAt(replayResp, ["result", "dailyTotal"]) !==
+      habits.study.preRestoreDailyTotal
   ) {
     throw new Error(
       "Post-restore mutation_receipt replay verification failed."
@@ -1028,15 +1127,13 @@ const verifyRestoredAccessAndMutations = async (
   }
 
   const duplicateHabitResp = await callCheckedServerFn(
-    endpoint,
+    participantACaller,
     "createHabit",
-    participantACookie,
-    RESTORED_PARTICIPANT_A_IP,
     {
       templateId: snapshot.studyTemplateId,
-      templateVersion: 2,
-      dailyTarget: 45,
-      weekdays: ALL_WEEKDAYS,
+      templateVersion: templates.study.updatedVersion,
+      dailyTarget: habits.study.duplicateAttemptTarget,
+      weekdays: [...habits.study.weekdays],
     }
   );
   if (
@@ -1048,20 +1145,19 @@ const verifyRestoredAccessAndMutations = async (
   }
 
   const postRestoreCreate = await callCheckedServerFn(
-    endpoint,
+    participantACaller,
     "createEntry",
-    participantACookie,
-    RESTORED_PARTICIPANT_A_IP,
     {
       habitId: snapshot.studyHabitId,
       activityDate: snapshot.accountDate,
-      amount: 15,
+      amount: habits.study.postRestoreEntryAmount,
       requestKey: randomUUID(),
     }
   );
   if (
     readStringAt(postRestoreCreate, ["result", "kind"]) !== "created" ||
-    readNumberAt(postRestoreCreate, ["result", "dailyTotal"]) !== 75
+    readNumberAt(postRestoreCreate, ["result", "dailyTotal"]) !==
+      habits.study.postRestoreDailyTotal
   ) {
     throw new Error("Post-restore entry creation failed.");
   }
@@ -1071,38 +1167,43 @@ const verifyRestoredAccessAndMutations = async (
     "id",
   ]);
   await verifyHabitHistoryEntries(
-    endpoint,
-    participantACookie,
-    RESTORED_PARTICIPANT_A_IP,
+    participantACaller,
     snapshot.studyHabitId,
     snapshot.accountDate,
     [
-      [snapshot.studyEntry1Id, 25],
-      [snapshot.studyEntry2Id, 35],
-      [postRestoreEntryId, 15],
+      { entryId: snapshot.studyEntry1Id, amount: habits.study.entry1Amount },
+      { entryId: snapshot.studyEntry2Id, amount: habits.study.entry2Amount },
+      {
+        entryId: postRestoreEntryId,
+        amount: habits.study.postRestoreEntryAmount,
+      },
     ]
   );
 
-  const signOutResp = await fetch(`${endpoint.baseURL}/api/auth/sign-out`, {
-    method: "POST",
-    headers: {
-      cookie: participantBCookie,
-      origin: endpoint.trustedOrigin,
-      "content-type": "application/json",
-      "x-forwarded-for": RESTORED_PARTICIPANT_B_IP,
-    },
-    body: "{}",
-  });
-  if (signOutResp.status !== 200) {
+  const signOutResp = await fetch(
+    `${participantBCaller.endpoint.baseURL}/api/auth/sign-out`,
+    {
+      method: "POST",
+      headers: {
+        cookie: participantBCaller.cookie,
+        origin: participantBCaller.endpoint.trustedOrigin,
+        "content-type": "application/json",
+        "x-forwarded-for": participantBCaller.ip,
+      },
+      body: "{}",
+    }
+  );
+  if (signOutResp.status !== HTTP_STATUS.ok) {
     throw new Error(`Post-restore sign-out failed (${signOutResp.status}).`);
   }
-  const revokedRead = await invokeServerFn(endpoint, "getTrackingWorkspace", {
-    cookie: participantBCookie,
-    ip: RESTORED_PARTICIPANT_B_IP,
-  });
-  if (revokedRead.status !== 401) {
+  const revokedRead = await invokeServerFn(
+    participantBCaller.endpoint,
+    "getTrackingWorkspace",
+    { cookie: participantBCaller.cookie, ip: participantBCaller.ip }
+  );
+  if (revokedRead.status !== HTTP_STATUS.unauthorized) {
     throw new Error(
-      `Expected 401 after post-restore sign-out, got ${revokedRead.status}.`
+      `Expected ${HTTP_STATUS.unauthorized} after post-restore sign-out, got ${revokedRead.status}.`
     );
   }
 
@@ -1115,69 +1216,83 @@ const verifyRestoredJourney = async (
   snapshot: SeededSnapshot,
   targetPool: Pool
 ) => {
+  const { accounts, templates, habits } = RECOVERY_FIXTURES;
   await verifyPreBackupSession(endpoint, snapshot);
   const restoredManager = await signInAccount(
     endpoint,
-    "recovery-manager@example.test",
+    accounts.manager.email,
     password,
     RESTORED_MANAGER_IP
   );
   const restoredA = await signInAccount(
     endpoint,
-    "recovery-a@example.test",
+    accounts.participantA.email,
     password,
     RESTORED_PARTICIPANT_A_IP
   );
   const restoredB = await signInAccount(
     endpoint,
-    "recovery-b@example.test",
+    accounts.participantB.email,
     password,
     RESTORED_PARTICIPANT_B_IP
   );
 
-  await verifyRestoredTemplates(
+  const managerCaller: AuthenticatedCaller = {
     endpoint,
-    restoredManager.cookie,
-    snapshot,
-    targetPool
-  );
-  await verifyRestoredTrackingAndReports(endpoint, restoredA.cookie, snapshot);
+    cookie: restoredManager.cookie,
+    ip: RESTORED_MANAGER_IP,
+  };
+  const participantACaller: AuthenticatedCaller = {
+    endpoint,
+    cookie: restoredA.cookie,
+    ip: RESTORED_PARTICIPANT_A_IP,
+  };
+  const participantBCaller: AuthenticatedCaller = {
+    endpoint,
+    cookie: restoredB.cookie,
+    ip: RESTORED_PARTICIPANT_B_IP,
+  };
+
+  await verifyRestoredTemplates(managerCaller, snapshot, targetPool);
+  await verifyRestoredTrackingAndReports(participantACaller, snapshot);
   await verifyHabitHistoryEntries(
-    endpoint,
-    restoredB.cookie,
-    RESTORED_PARTICIPANT_B_IP,
+    participantBCaller,
     snapshot.participantBHabitId,
     snapshot.accountDate,
-    [[snapshot.participantBEntryId, 30]],
-    { current: 1, longest: 1 }
+    [
+      {
+        entryId: snapshot.participantBEntryId,
+        amount: habits.participantBStudy.entryAmount,
+      },
+    ],
+    habits.participantBStudy.streaks
   );
   const postRestoreEntryId = await verifyRestoredAccessAndMutations(
-    endpoint,
-    restoredA.cookie,
-    restoredB.cookie,
-    restoredManager.cookie,
+    participantACaller,
+    participantBCaller,
+    managerCaller,
     snapshot
   );
 
   return {
     preBackupSessionPreserved: true,
     freshLoginAndLogoutVerified: true,
-    templatesVerifiedCount: 3,
+    templatesVerifiedCount: templates.totalCount,
     studyHabitId: snapshot.studyHabitId,
     walkHabitId: snapshot.walkHabitId,
     participantBHabitId: snapshot.participantBHabitId,
     verifiedEntryAmounts: {
-      [snapshot.studyEntry1Id]: 25,
-      [snapshot.studyEntry2Id]: 35,
-      [snapshot.walkEntryId]: 250,
-      [snapshot.participantBEntryId]: 30,
+      [snapshot.studyEntry1Id]: habits.study.entry1Amount,
+      [snapshot.studyEntry2Id]: habits.study.entry2Amount,
+      [snapshot.walkEntryId]: habits.walk.entryAmount,
+      [snapshot.participantBEntryId]: habits.participantBStudy.entryAmount,
     },
     receiptReplayVerified: true,
     activeHabitUniquenessVerified: true,
     crossParticipant404Verified: true,
     managerForbidden403Verified: true,
     postRestoreEntryId,
-    postRestoreDailyTotal: 75,
+    postRestoreDailyTotal: habits.study.postRestoreDailyTotal,
   };
 };
 
@@ -1209,6 +1324,66 @@ const captureBackupArchive = async (sourceContainer: string) => {
     archiveBuffer: dumpResult.stdout,
     backupSha256,
     durationMs: dumpResult.durationMs,
+  };
+};
+
+const runSimulatedCorruptAndIntactRestore = async (
+  sourceContainer: string,
+  targetContainer: string,
+  archiveBuffer: Buffer
+) => {
+  const corruptAttempt = await runPgRestore(
+    targetContainer,
+    archiveBuffer.subarray(0, CORRUPT_ARCHIVE_BYTES)
+  );
+  if (corruptAttempt.code === 0) {
+    throw new Error("Simulated corrupt backup archive unexpectedly succeeded.");
+  }
+  const corruptDiagnostic =
+    corruptAttempt.stderr.toString("utf-8").trim().split(/\r?\n/u)[0] ??
+    "pg_restore exited non-zero";
+
+  if (targetContainer === sourceContainer) {
+    throw new Error("Target container must never equal source container.");
+  }
+  await runCheckedCommand(
+    "docker",
+    [
+      "exec",
+      targetContainer,
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-c",
+      "DROP DATABASE IF EXISTS habitarc;",
+      "-c",
+      "CREATE DATABASE habitarc;",
+    ],
+    "Reset isolated target database before retry"
+  );
+
+  const intactRestore = await runPgRestore(targetContainer, archiveBuffer);
+  if (intactRestore.code !== 0) {
+    throw new Error(
+      `Restore intact pg_dump archive failed (${intactRestore.code}): ${intactRestore.stderr.toString("utf-8").trim()}`
+    );
+  }
+  return {
+    simulatedFailureAndRetry: {
+      attempt: 1,
+      simulatedFailure: "truncated-backup-archive",
+      truncatedBytes: CORRUPT_ARCHIVE_BYTES,
+      exitCode: corruptAttempt.code,
+      durationMs: corruptAttempt.durationMs,
+      diagnostic: corruptDiagnostic,
+      retryReset:
+        "DROP DATABASE / CREATE DATABASE on isolated target container",
+    },
+    intactRestore,
   };
 };
 
@@ -1249,9 +1424,9 @@ const runReadOnlyCloudSqlAudit = async (): Promise<{
       "sql",
       "instances",
       "describe",
-      GCLOUD_SQL_INSTANCE,
+      ASSESSED_CLOUD_SQL_INSTANCE,
       "--project",
-      GCLOUD_PROJECT,
+      ASSESSED_CLOUD_SQL_PROJECT,
       "--quiet",
       "--format=json",
     ],
@@ -1264,12 +1439,12 @@ const runReadOnlyCloudSqlAudit = async (): Promise<{
       "operations",
       "list",
       "--instance",
-      GCLOUD_SQL_INSTANCE,
+      ASSESSED_CLOUD_SQL_INSTANCE,
       "--project",
-      GCLOUD_PROJECT,
+      ASSESSED_CLOUD_SQL_PROJECT,
       "--quiet",
       "--limit",
-      "25",
+      GCLOUD_OPERATIONS_LIMIT,
       "--format=json",
     ],
     "Read-only Cloud SQL operations list"
@@ -1279,12 +1454,12 @@ const runReadOnlyCloudSqlAudit = async (): Promise<{
     "backups",
     "list",
     "--instance",
-    GCLOUD_SQL_INSTANCE,
+    ASSESSED_CLOUD_SQL_INSTANCE,
     "--project",
-    GCLOUD_PROJECT,
+    ASSESSED_CLOUD_SQL_PROJECT,
     "--quiet",
     "--limit",
-    "5",
+    GCLOUD_BACKUPS_LIMIT,
     "--format=json",
   ]);
   const instanceJson: unknown = JSON.parse(
@@ -1293,20 +1468,21 @@ const runReadOnlyCloudSqlAudit = async (): Promise<{
   const operationsJson: unknown = JSON.parse(
     operationsResult.stdout.toString("utf-8")
   );
+  const backupsListAuthorized = backupsListResult.code === 0;
   const evaluated = evaluateCloudSqlBackupState(
     instanceJson,
     operationsJson,
-    new Date().toISOString()
+    new Date().toISOString(),
+    { backupsListAuthorized }
   );
-  const diagnostic =
-    backupsListResult.code === 0
-      ? null
-      : (backupsListResult.stderr.toString("utf-8").trim().split(/\r?\n/u)[0] ??
-        "Backup list command failed");
+  const diagnostic = backupsListAuthorized
+    ? null
+    : (backupsListResult.stderr.toString("utf-8").trim().split(/\r?\n/u)[0] ??
+      "Backup list command failed");
   return {
     evaluated,
     backupsListAccess: {
-      authorized: backupsListResult.code === 0,
+      authorized: backupsListAuthorized,
       diagnostic,
     },
   };
@@ -1339,7 +1515,6 @@ const main = async () => {
   const targetContainer = `habitarc-recovery-${runId}-restored`;
   const secret = randomBytes(SECRET_BYTE_LENGTH).toString("base64");
   const password = randomBytes(PASSWORD_BYTE_LENGTH).toString("base64url");
-  const trustedOrigin = "https://habitarc.example";
 
   let sourcePool: Pool | undefined;
   let targetPool: Pool | undefined;
@@ -1356,50 +1531,23 @@ const main = async () => {
       max: POOL_MAX_CONNECTIONS,
     });
     await migrate(sourcePool);
-    await provisionAccounts(
-      createDatabase(sourcePool),
-      { baseURL: trustedOrigin, secret, production: true, proxy: "cloud-run" },
-      [
-        {
-          name: "Recovery Participant A",
-          email: "recovery-a@example.test",
-          password,
-          role: "participant",
-          timezone: "Asia/Bangkok",
-        },
-        {
-          name: "Recovery Participant B",
-          email: "recovery-b@example.test",
-          password,
-          role: "participant",
-          timezone: "Asia/Bangkok",
-        },
-        {
-          name: "Recovery Manager",
-          email: "recovery-manager@example.test",
-          password,
-          role: "program-manager",
-          timezone: "Asia/Bangkok",
-        },
-      ]
-    );
+    await provisionRecoveryAccounts(sourcePool, secret, password);
 
     const sourceAppPort = await allocatePort();
     sourceApp = await startProductionServer(
       sourceAppPort,
       sourceDatabaseUrl,
-      trustedOrigin,
+      TRUSTED_ORIGIN,
       secret,
       "habitarc-recovery-source"
     );
-    const sourceEndpoint: ServerFnEndpoint = {
-      baseURL: `http://127.0.0.1:${sourceAppPort}`,
-      trustedOrigin,
-      ids: serverFnIds,
-    };
     const snapshot = await seedSourceJourney(
       sourcePool,
-      sourceEndpoint,
+      {
+        baseURL: `http://127.0.0.1:${sourceAppPort}`,
+        trustedOrigin: TRUSTED_ORIGIN,
+        ids: serverFnIds,
+      },
       password
     );
     await stopChildProcessGroup(sourceApp.child, sourceApp.stopped);
@@ -1416,51 +1564,11 @@ const main = async () => {
       targetIdentifier: targetContainer,
     });
 
-    const corruptAttempt = await runPgRestore(
-      targetContainer,
-      backup.archiveBuffer.subarray(0, CORRUPT_ARCHIVE_BYTES)
-    );
-    if (corruptAttempt.code === 0) {
-      throw new Error(
-        "Simulated corrupt backup archive unexpectedly succeeded."
-      );
-    }
-    const corruptDiagnostic =
-      corruptAttempt.stderr.toString("utf-8").trim().split(/\r?\n/u)[0] ??
-      "pg_restore exited non-zero";
-
-    if (targetContainer === sourceContainer) {
-      throw new Error("Target container must never equal source container.");
-    }
-    await runCheckedCommand(
-      "docker",
-      [
-        "exec",
-        targetContainer,
-        "psql",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-c",
-        "DROP DATABASE IF EXISTS habitarc;",
-        "-c",
-        "CREATE DATABASE habitarc;",
-      ],
-      "Reset isolated target database before retry"
-    );
-
-    const intactRestore = await runPgRestore(
+    const restoreOutcome = await runSimulatedCorruptAndIntactRestore(
+      sourceContainer,
       targetContainer,
       backup.archiveBuffer
     );
-    if (intactRestore.code !== 0) {
-      throw new Error(
-        `Restore intact pg_dump archive failed (${intactRestore.code}): ${intactRestore.stderr.toString("utf-8").trim()}`
-      );
-    }
 
     targetPool = new Pool({
       connectionString: targetDatabaseUrl,
@@ -1487,17 +1595,16 @@ const main = async () => {
     targetApp = await startProductionServer(
       targetAppPort,
       targetDatabaseUrl,
-      trustedOrigin,
+      TRUSTED_ORIGIN,
       secret,
       "habitarc-recovery-restored"
     );
-    const targetEndpoint: ServerFnEndpoint = {
-      baseURL: `http://127.0.0.1:${targetAppPort}`,
-      trustedOrigin,
-      ids: serverFnIds,
-    };
     const restoredJourney = await verifyRestoredJourney(
-      targetEndpoint,
+      {
+        baseURL: `http://127.0.0.1:${targetAppPort}`,
+        trustedOrigin: TRUSTED_ORIGIN,
+        ids: serverFnIds,
+      },
       password,
       snapshot,
       targetPool
@@ -1520,14 +1627,15 @@ const main = async () => {
         new Date().toISOString()
       ) ?? 0;
     const intactRestoreTiming = evaluateRecoveryTiming({
-      restoreDurationMs: Math.max(1, intactRestore.durationMs),
+      restoreDurationMs: Math.max(1, restoreOutcome.intactRestore.durationMs),
       recoveryPointAgeHours,
     });
     const totalDrillTiming = evaluateRecoveryTiming({
       restoreDurationMs: Math.max(1, totalDrillDurationMs),
       recoveryPointAgeHours,
     });
-    const cloudSqlAudit = options.auditGcloud
+    const runCloudAudit = options.auditGcloud || options.requireCloudSqlReady;
+    const cloudSqlAudit = runCloudAudit
       ? await runReadOnlyCloudSqlAudit()
       : null;
 
@@ -1548,19 +1656,10 @@ const main = async () => {
         targetPort: Number(new URL(targetDatabaseUrl).port),
         assessedDbTouched: false,
       },
-      simulatedFailureAndRetry: {
-        attempt: 1,
-        simulatedFailure: "truncated-backup-archive",
-        truncatedBytes: CORRUPT_ARCHIVE_BYTES,
-        exitCode: corruptAttempt.code,
-        durationMs: corruptAttempt.durationMs,
-        diagnostic: corruptDiagnostic,
-        retryReset:
-          "DROP DATABASE / CREATE DATABASE on isolated target container",
-      },
+      simulatedFailureAndRetry: restoreOutcome.simulatedFailureAndRetry,
       intactRestore: {
-        exitCode: intactRestore.code,
-        durationMs: intactRestore.durationMs,
+        exitCode: restoreOutcome.intactRestore.code,
+        durationMs: restoreOutcome.intactRestore.durationMs,
       },
       schemaVerification: {
         rawRestoreVerifiedBeforeMigrate: true,
@@ -1587,7 +1686,12 @@ const main = async () => {
     }
     process.stdout.write(jsonOutput);
 
-    if (!intactRestoreTiming.passesTargets || !totalDrillTiming.passesTargets) {
+    if (
+      !intactRestoreTiming.passesTargets ||
+      !totalDrillTiming.passesTargets ||
+      (options.requireCloudSqlReady &&
+        cloudSqlAudit?.evaluated.status !== "READY")
+    ) {
       process.exitCode = 1;
     }
   } catch (error) {

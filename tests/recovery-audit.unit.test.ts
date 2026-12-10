@@ -2,6 +2,9 @@ import { expect, test } from "vite-plus/test";
 
 import {
   ASSESSED_CLOUD_SQL_IDENTIFIERS,
+  ASSESSED_CLOUD_SQL_INSTANCE,
+  ASSESSED_CLOUD_SQL_PRIMARY_IP,
+  ASSESSED_CLOUD_SQL_PROJECT,
   LOOPBACK_HOSTS,
   MAX_RECOVERY_POINT_AGE_HOURS,
   MAX_RESTORE_DURATION_MS,
@@ -80,6 +83,11 @@ test("evaluateRecoveryTiming accepts boundary recovery targets and rejects overr
 });
 
 test("assertIsolatedRecoveryTarget permits distinct loopback targets and blocks same-endpoint, remote, or assessed targets", () => {
+  expect(ASSESSED_CLOUD_SQL_IDENTIFIERS).toEqual([
+    ASSESSED_CLOUD_SQL_INSTANCE,
+    ASSESSED_CLOUD_SQL_PROJECT,
+    ASSESSED_CLOUD_SQL_PRIMARY_IP,
+  ]);
   expect(ASSESSED_CLOUD_SQL_IDENTIFIERS).toEqual([
     "sd31d6c61-pg",
     "cpe-se-course-2026",
@@ -231,6 +239,7 @@ test("evaluateCloudSqlBackupState distinguishes READY runnable backups from STOP
       },
       recoveryPointAgeHours: 6,
       within24HourRpo: true,
+      backupsListAuthorized: null,
     },
     latestUpdate: {
       name: "update-op-latest",
@@ -240,6 +249,28 @@ test("evaluateCloudSqlBackupState distinguishes READY runnable backups from STOP
     },
     blockers: [],
   });
+
+  const authorizedReady = evaluateCloudSqlBackupState(
+    baseInstance,
+    healthyOps,
+    "2026-12-10T10:01:20.000Z",
+    { backupsListAuthorized: true }
+  );
+  expect(authorizedReady.status).toBe("READY");
+  expect(authorizedReady.backups.backupsListAuthorized).toBe(true);
+  expect(authorizedReady.blockers).toEqual([]);
+
+  const unauthorizedBlocked = evaluateCloudSqlBackupState(
+    baseInstance,
+    healthyOps,
+    "2026-12-10T10:01:20.000Z",
+    { backupsListAuthorized: false }
+  );
+  expect(unauthorizedBlocked.status).toBe("BLOCKED");
+  expect(unauthorizedBlocked.backups.backupsListAuthorized).toBe(false);
+  expect(unauthorizedBlocked.blockers).toEqual([
+    "Cloud SQL backup list access is unauthorized for the active gcloud identity.",
+  ]);
 
   const stoppedInstance = {
     ...baseInstance,

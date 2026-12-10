@@ -1,9 +1,12 @@
 export const MAX_RECOVERY_POINT_AGE_HOURS = 24;
 export const MAX_RESTORE_DURATION_MS = 60 * 60 * 1000;
+export const ASSESSED_CLOUD_SQL_INSTANCE = "sd31d6c61-pg";
+export const ASSESSED_CLOUD_SQL_PROJECT = "cpe-se-course-2026";
+export const ASSESSED_CLOUD_SQL_PRIMARY_IP = "35.240.253.74";
 export const ASSESSED_CLOUD_SQL_IDENTIFIERS = [
-  "sd31d6c61-pg",
-  "cpe-se-course-2026",
-  "35.240.253.74",
+  ASSESSED_CLOUD_SQL_INSTANCE,
+  ASSESSED_CLOUD_SQL_PROJECT,
+  ASSESSED_CLOUD_SQL_PRIMARY_IP,
 ] as const;
 export const LOOPBACK_HOSTS = new Set([
   "127.0.0.1",
@@ -80,9 +83,14 @@ export interface CloudSqlBackupStateReport {
     latestBackup: CloudSqlBackupOperationSummary | null;
     recoveryPointAgeHours: number | null;
     within24HourRpo: boolean;
+    backupsListAuthorized: boolean | null;
   };
   latestUpdate: CloudSqlUpdateOperationSummary | null;
   blockers: string[];
+}
+
+export interface EvaluateCloudSqlBackupStateOptions {
+  backupsListAuthorized?: boolean;
 }
 
 const MS_PER_HOUR = 60 * 60 * 1000;
@@ -237,6 +245,7 @@ interface CloudSqlBlockerInput {
   latestBackup: CloudSqlBackupOperationSummary | null;
   recoveryPointAgeHours: number | null;
   within24HourRpo: boolean;
+  backupsListAuthorized: boolean | null;
 }
 
 const collectCloudSqlBlockers = ({
@@ -245,6 +254,7 @@ const collectCloudSqlBlockers = ({
   latestBackup,
   recoveryPointAgeHours,
   within24HourRpo,
+  backupsListAuthorized,
 }: CloudSqlBlockerInput): string[] => {
   const blockers: string[] = [];
   if (!backupsEnabled) {
@@ -264,6 +274,11 @@ const collectCloudSqlBlockers = ({
       `Latest backup age (${recoveryPointAgeHours}h) exceeds the ${MAX_RECOVERY_POINT_AGE_HOURS}h recovery-point target.`
     );
   }
+  if (backupsListAuthorized === false) {
+    blockers.push(
+      "Cloud SQL backup list access is unauthorized for the active gcloud identity."
+    );
+  }
   return blockers;
 };
 
@@ -271,7 +286,8 @@ const collectCloudSqlBlockers = ({
 export const evaluateCloudSqlBackupState = (
   instance: unknown,
   operations: unknown,
-  evaluatedAtIso: string
+  evaluatedAtIso: string,
+  options?: EvaluateCloudSqlBackupStateOptions
 ): CloudSqlBackupStateReport => {
   const evaluatedAtMs = Date.parse(evaluatedAtIso);
   if (!Number.isFinite(evaluatedAtMs)) {
@@ -329,12 +345,14 @@ export const evaluateCloudSqlBackupState = (
   const within24HourRpo =
     recoveryPointAgeHours !== null &&
     recoveryPointAgeHours <= MAX_RECOVERY_POINT_AGE_HOURS;
+  const backupsListAuthorized = options?.backupsListAuthorized ?? null;
   const blockers = collectCloudSqlBlockers({
     backupsEnabled,
     instance: instanceSummary,
     latestBackup,
     recoveryPointAgeHours,
     within24HourRpo,
+    backupsListAuthorized,
   });
 
   return {
@@ -354,6 +372,7 @@ export const evaluateCloudSqlBackupState = (
       latestBackup,
       recoveryPointAgeHours,
       within24HourRpo,
+      backupsListAuthorized,
     },
     latestUpdate,
     blockers,
