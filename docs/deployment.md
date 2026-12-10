@@ -45,6 +45,44 @@ Keep the commit, workflow URL, image digest, revision and live URL from the summ
 
 To roll back, identify a ready revision of this service that was released successfully and works with the current database schema. Run **Deploy demo** with `rollback_revision` set to that revision. Rollback switches traffic and leaves the database schema in place. Work with the TA for infrastructure changes, backup recovery or cleanup.
 
+## Backup retention, Portal/cost review, and isolated recovery procedure
+
+### Cloud SQL configuration and retention (`sd31d6c61-pg`)
+
+Read-only inspection of `cpe-se-course-2026:asia-southeast1:sd31d6c61-pg` confirms ordinary single-zone PostgreSQL configured by the Student Cloud Portal (`managed-by=cpe334-portal`):
+
+- **Instance**: `POSTGRES_16` (`POSTGRES_16_15`), edition `ENTERPRISE`, tier `db-f1-micro`, availability `ZONAL` in `asia-southeast1-c`, `10` GB `PD_SSD` (`storageAutoResize: false`), `deletionProtectionEnabled: false`, `pricingPlan: PER_USE`.
+- **Automated backup policy**: `backupTier: STANDARD`, daily backup window starting `03:00` UTC, `retainedBackups: 7` (`COUNT`), `transactionLogRetentionDays: 7`.
+- **Observed backup history**: 13 completed daily `BACKUP_VOLUME` operations ran between `2026-11-22T05:34:54.675Z` and `2026-12-04T04:41:11.795Z` (`abcda48c-933d-4ac9-981d-73e600000031`, `backupId: 1796353200000`, completed `2026-12-04T04:43:26.815Z` in `135.02 s`).
+
+### Portal continuity and cost review
+
+Per [ADR 0002](adr/0002-cloud-run-and-cloud-sql.md), the Student Cloud Portal superseded the personal `$300` GCP trial project for course hosting on November 22, 2026, keeping `db-f1-micro` / `10` GB SSD / 7-day backup storage and bounded Cloud Run scaling (`min-instances=0`, `max-instances=1`) within course-managed Portal quotas rather than student billing.
+
+On `2026-12-10`, read-only audit output (`vp run verify:recovery --audit-gcloud`) observed two operational blockers on the Portal database:
+
+1. `sd31d6c61-pg` is `STOPPED` (`activationPolicy: NEVER`) since `UPDATE` operation `c222e90c-314a-4095-a196-253b00000031` (`2026-12-05T10:12:38.187Z` by `cpe334test26@gmail.com`). Because the instance has been off since December 5, live `GET /api/auth/get-session` returns `503` and the newest completed Cloud SQL backup is `150.2 h` old (`> 24 h` NFR-06 target).
+2. Student IAM (`treeraphat234@gmail.com`) is permitted to run `gcloud sql instances describe` and `gcloud sql operations list`, while `gcloud sql backups list` and `gcloud sql databases list` return `HTTP 403`.
+
+Before the final assessed release ([#22](https://github.com/thrxpt/habitarc/issues/22)), coordinate with the TA/Portal to start `sd31d6c61-pg` (`ALWAYS`), verify a fresh `<= 24 h` backup runs, confirm `deletionProtectionEnabled` / grading-window availability through the grading access end date, and keep the Portal-assigned limits intact.
+
+### Safe rollback and isolated recovery procedures
+
+- **Application traffic rollback**: When a bad application revision does not introduce an incompatible schema change, use **Actions → Deploy demo** with `rollback_revision` set to a ready revision of `sd31d6c61`. Traffic shifts without touching `sd31d6c61-pg`.
+- **Automated local isolated recovery drill** (does not touch GCP or development storage):
+  ```sh
+  vp run build
+  vp run verify:recovery --audit-gcloud
+  ```
+  `scripts/verify-backup-recovery.ts` starts isolated loopback `postgres:16-alpine` source and target containers, enforces `assertIsolatedRecoveryTarget` (blocking remote hosts, identical endpoints, and `sd31d6c61-pg` / `cpe-se-course-2026` / `35.240.253.74`), captures a timed `pg_dump --format=custom --no-owner --no-acl` archive, verifies a simulated truncated-archive restore failure and clean target reset/retry, performs a timed intact `pg_restore`, checks all 7 Drizzle migrations and database triggers/constraints, boots the compiled production server against the restored database to verify accounts, templates, Habits, Goal Revisions, Reminders, Activity Entry IDs/amounts, Streaks, reports, `mutation_receipt` replay, and access boundaries, and confirms the source database row counts remain unchanged.
+- **TA/Portal-assisted live Cloud SQL isolated restore**:
+  1. Never run a restore or clone operation targeting `sd31d6c61-pg`, and never point the assessed `sd31d6c61` Cloud Run service at recovery storage.
+  2. Confirm `sd31d6c61-pg` is `RUNNABLE` and record the backup ID/timestamp (`<= 24 h` recovery-point age).
+  3. Restore the selected backup into a separate isolated Cloud SQL instance (or authorized isolated PostgreSQL storage) with separate credentials and measure wall-clock time from restore start to verified application readiness (`<= 60 min` target).
+  4. Verify `drizzle.__drizzle_migrations`, `btree_gist`, sample account login/identity, Activity Templates, Habits, Activity Entry IDs/amounts, and post-restore persistence against the isolated instance only.
+  5. Record commands/steps, timings, and any failures/retries in F12 evidence, then delete the isolated recovery instance.
+- **Schema applicability for final release**: All 7 Drizzle migrations (`0000_auth` through `0006_habit-reminder-time`) and `src/server/schema.ts` are unchanged between the deployed revision `sd31d6c61-00012-dex` (commit `e825bbcf7689df3512d0ff6cd74e98f711a72dd6`) and the `#19` drill commit (`7fff3e822d437adae7af2db61cb7e0fa8973d953`). Final-release verification in `#22` must confirm `drizzle/` matches this migration set or re-run the recovery drill after any migration change.
+
 ## Project Kit status and dry run
 
 Use the TA's Project Kit for status and logs. The repo profile in `deploy/project-kit/` contains public resource identifiers and sample secret references. The Portal workflow is the release path used for Lab 5 evidence.
