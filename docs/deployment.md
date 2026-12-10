@@ -59,10 +59,11 @@ Read-only inspection of `cpe-se-course-2026:asia-southeast1:sd31d6c61-pg` confir
 
 Per [ADR 0002](adr/0002-cloud-run-and-cloud-sql.md), the Student Cloud Portal superseded the personal `$300` GCP trial project for course hosting on November 22, 2026 (`cpe-se-course-2026` rather than student trial billing, so personal trial credit deduction is `0` under the Portal setup). The assigned Portal resources enforce bounded sizing: Cloud SQL `db-f1-micro`, single-zone `asia-southeast1-c`, `10` GB `PD_SSD` (`storageAutoResize: false`), `7` retained daily backups plus `7`-day transaction logs, and Cloud Run `min-instances: 0`, `max-instances: 1`, `512Mi`, `1 CPU`, with a `15`-connection budget (`10` across current/candidate revisions plus `5` for the migration job).
 
-On `2026-12-10`, read-only audit output (`vp run verify:recovery --audit-gcloud`) observed two operational blockers on the Portal database:
+On `2026-12-10`, read-only audit output (`vp run verify:recovery --audit-gcloud`) observed three operational blockers on the Portal database:
 
-1. `sd31d6c61-pg` is `STOPPED` (`activationPolicy: NEVER`) since `UPDATE` operation `c222e90c-314a-4095-a196-253b00000031` (`2026-12-05T10:12:38.187Z` by `cpe334test26@gmail.com`). Because the instance has been off since December 5, live `GET /api/auth/get-session` returns `503` and the newest completed Cloud SQL backup is `155.03 h` old (`> 24 h` NFR-06 target).
-2. Student IAM (`treeraphat234@gmail.com`) is permitted to run `gcloud sql instances describe` and `gcloud sql operations list`, while `gcloud sql backups list` and `gcloud sql databases list` return `HTTP 403`.
+1. `sd31d6c61-pg` is `STOPPED` (`activationPolicy: NEVER`) since `UPDATE` operation `c222e90c-314a-4095-a196-253b00000031` (`2026-12-05T10:12:38.187Z` by `cpe334test26@gmail.com`), leaving live `GET /api/auth/get-session` at HTTP `503`.
+2. Because the instance has been off since December 5, the newest completed Cloud SQL backup is `155.03 h` old (`> 24 h` NFR-06 target).
+3. Student IAM (`treeraphat234@gmail.com`) is permitted to run `gcloud sql instances describe` and `gcloud sql operations list`, while `gcloud sql backups list` and `gcloud sql databases list` return `HTTP 403`.
 
 Before the final assessed release ([#22](https://github.com/thrxpt/habitarc/issues/22)), coordinate with the TA/Portal to start `sd31d6c61-pg` (`ALWAYS`), verify a fresh `<= 24 h` backup runs, confirm the instructor's grading access end date and `deletionProtectionEnabled` (`false`) continuity, and keep the Portal-assigned limits intact.
 
