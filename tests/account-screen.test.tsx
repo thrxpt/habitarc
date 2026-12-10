@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { AccountScreen } from "../src/components/account-screen";
@@ -195,4 +196,15 @@ test("a new sign in clears an earlier sign-out error", async () => {
   rerender(<AccountScreen identity={participant} onSessionChanged={changed} />);
   expect(screen.getByRole("heading", { name: "Your workspace" })).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("sign out button stays disabled in SSR markup before client hydration", () => {
+  const html = renderToString(
+    <AccountScreen identity={participant} onSessionChanged={noChange} />
+  );
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  expect(
+    within(container).getByRole("button", { name: "Sign out" })
+  ).toBeDisabled();
 });

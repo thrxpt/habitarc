@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -18,6 +19,7 @@ export const AccountShell = ({
   mainClassName?: string;
   children: ReactNode;
 }) => {
+  const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -60,7 +62,7 @@ export const AccountShell = ({
           <Button
             variant="outline"
             size="lg"
-            disabled={pending}
+            disabled={pending || !hydrated}
             onClick={() => {
               void signOut();
             }}
