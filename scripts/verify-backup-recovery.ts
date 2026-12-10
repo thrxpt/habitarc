@@ -3,9 +3,7 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import nodePath from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
 import { Pool } from "pg";
@@ -17,6 +15,7 @@ import { provisionAccounts } from "../src/server/provision";
 import {
   assertIsolatedRecoveryTarget,
   compareMigrationJournal,
+  computeRecoveryPointAgeHours,
   evaluateCloudSqlBackupState,
   evaluateRecoveryTiming,
 } from "./recovery-audit";
@@ -42,6 +41,9 @@ const DEFAULT_POSTGRES_IMAGE = "postgres:16-alpine";
 const POSTGRES_READY_TIMEOUT_MS = 30_000;
 const POSTGRES_POLL_MS = 250;
 const CORRUPT_ARCHIVE_BYTES = 64;
+const SECRET_BYTE_LENGTH = 48;
+const PASSWORD_BYTE_LENGTH = 24;
+const POOL_MAX_CONNECTIONS = 5;
 const SOURCE_MANAGER_IP = "198.51.100.81";
 const SOURCE_PARTICIPANT_A_IP = "198.51.100.82";
 const SOURCE_PARTICIPANT_B_IP = "198.51.100.83";
@@ -95,7 +97,13 @@ interface TableCounts {
   mutationReceipts: number;
 }
 
-interface SeededSnapshot {
+interface SeededTemplates {
+  studyTemplateId: string;
+  walkTemplateId: string;
+  archivedTemplateId: string;
+}
+
+interface SeededSnapshot extends SeededTemplates {
   accountDate: string;
   tomorrowDate: string;
   participantACookie: string;
@@ -105,9 +113,6 @@ interface SeededSnapshot {
     role: string;
     timezone: string;
   }[];
-  studyTemplateId: string;
-  walkTemplateId: string;
-  archivedTemplateId: string;
   studyHabitId: string;
   walkHabitId: string;
   participantBHabitId: string;
@@ -192,6 +197,28 @@ const runCheckedCommand = async (
   }
   return result;
 };
+
+const runPgRestore = async (
+  targetContainer: string,
+  archiveBuffer: Buffer
+): Promise<CommandResult> =>
+  await runCommand(
+    "docker",
+    [
+      "exec",
+      "-i",
+      targetContainer,
+      "pg_restore",
+      "-U",
+      "postgres",
+      "-d",
+      "habitarc",
+      "--no-owner",
+      "--no-acl",
+      "--exit-on-error",
+    ],
+    archiveBuffer
+  );
 
 const readNumberAt = (root: unknown, path: readonly string[]): number => {
   const value = readAt(root, path);
@@ -382,18 +409,10 @@ const callCheckedServerFn = async (
   return response.body;
 };
 
-const seedSourceJourney = async (
-  sourcePool: Pool,
+const seedManagerTemplates = async (
   endpoint: ServerFnEndpoint,
   password: string
-): Promise<SeededSnapshot> => {
-  const accountRows = await sourcePool.query<{
-    id: string;
-    email: string;
-    role: string;
-    timezone: string;
-  }>(`SELECT id, email, role, timezone FROM "user" ORDER BY email`);
-
+): Promise<SeededTemplates> => {
   const manager = await signInAccount(
     endpoint,
     "recovery-manager@example.test",
@@ -475,7 +494,14 @@ const seedSourceJourney = async (
   if (readStringAt(archivedTemplateResult, ["result", "kind"]) !== "saved") {
     throw new Error("Expected saved kind archiving Retired Stretch template.");
   }
+  return { studyTemplateId, walkTemplateId, archivedTemplateId };
+};
 
+const seedParticipantTracking = async (
+  endpoint: ServerFnEndpoint,
+  password: string,
+  templates: SeededTemplates
+) => {
   const participantA = await signInAccount(
     endpoint,
     "recovery-a@example.test",
@@ -501,7 +527,7 @@ const seedSourceJourney = async (
     participantA.cookie,
     SOURCE_PARTICIPANT_A_IP,
     {
-      templateId: studyTemplateId,
+      templateId: templates.studyTemplateId,
       templateVersion: 2,
       dailyTarget: 60,
       weekdays: ALL_WEEKDAYS,
@@ -518,7 +544,7 @@ const seedSourceJourney = async (
     participantA.cookie,
     SOURCE_PARTICIPANT_A_IP,
     {
-      templateId: walkTemplateId,
+      templateId: templates.walkTemplateId,
       templateVersion: 1,
       dailyTarget: 300,
       weekdays: ALL_WEEKDAYS,
@@ -629,7 +655,7 @@ const seedSourceJourney = async (
     participantB.cookie,
     SOURCE_PARTICIPANT_B_IP,
     {
-      templateId: studyTemplateId,
+      templateId: templates.studyTemplateId,
       templateVersion: 2,
       dailyTarget: 30,
       weekdays: ALL_WEEKDAYS,
@@ -658,15 +684,10 @@ const seedSourceJourney = async (
     "id",
   ]);
 
-  const counts = await queryTableCounts(sourcePool);
   return {
     accountDate,
     tomorrowDate,
     participantACookie: participantA.cookie,
-    accounts: accountRows.rows,
-    studyTemplateId,
-    walkTemplateId,
-    archivedTemplateId,
     studyHabitId,
     walkHabitId,
     participantBHabitId,
@@ -675,8 +696,44 @@ const seedSourceJourney = async (
     studyEntry2Id,
     walkEntryId,
     participantBEntryId,
+  };
+};
+
+const seedSourceJourney = async (
+  sourcePool: Pool,
+  endpoint: ServerFnEndpoint,
+  password: string
+): Promise<SeededSnapshot> => {
+  const accountRows = await sourcePool.query<{
+    id: string;
+    email: string;
+    role: string;
+    timezone: string;
+  }>(`SELECT id, email, role, timezone FROM "user" ORDER BY email`);
+  const templates = await seedManagerTemplates(endpoint, password);
+  const tracking = await seedParticipantTracking(endpoint, password, templates);
+  const counts = await queryTableCounts(sourcePool);
+  return {
+    ...templates,
+    ...tracking,
+    accounts: accountRows.rows,
     counts,
   };
+};
+
+const assertCatalogContains = async (
+  pool: Pool,
+  queryText: string,
+  required: readonly string[],
+  label: string
+): Promise<void> => {
+  const rows = await pool.query<{ name: string }>(queryText);
+  const present = new Set(rows.rows.map((row) => row.name));
+  for (const name of required) {
+    if (!present.has(name)) {
+      throw new Error(`Missing restored ${label} ${name}.`);
+    }
+  }
 };
 
 const verifyDatabaseInvariants = async (
@@ -699,36 +756,24 @@ const verifyDatabaseInvariants = async (
       `Restored migration journal mismatch: ${JSON.stringify(migrationCheck)}`
     );
   }
-
-  const extRows = await targetPool.query<{ extname: string }>(
-    `SELECT extname FROM pg_extension`
+  await assertCatalogContains(
+    targetPool,
+    `SELECT extname AS name FROM pg_extension`,
+    REQUIRED_EXTENSIONS,
+    "extension"
   );
-  const extensions = new Set(extRows.rows.map((row) => row.extname));
-  for (const required of REQUIRED_EXTENSIONS) {
-    if (!extensions.has(required)) {
-      throw new Error(`Missing restored extension ${required}.`);
-    }
-  }
-
-  const triggerRows = await targetPool.query<{ tgname: string }>(
-    `SELECT tgname FROM pg_trigger WHERE NOT tgisinternal`
+  await assertCatalogContains(
+    targetPool,
+    `SELECT tgname AS name FROM pg_trigger WHERE NOT tgisinternal`,
+    REQUIRED_TRIGGERS,
+    "trigger"
   );
-  const triggers = new Set(triggerRows.rows.map((row) => row.tgname));
-  for (const required of REQUIRED_TRIGGERS) {
-    if (!triggers.has(required)) {
-      throw new Error(`Missing restored trigger ${required}.`);
-    }
-  }
-
-  const constraintRows = await targetPool.query<{ conname: string }>(
-    `SELECT conname FROM pg_constraint`
+  await assertCatalogContains(
+    targetPool,
+    `SELECT conname AS name FROM pg_constraint`,
+    REQUIRED_CONSTRAINTS,
+    "constraint"
   );
-  const constraints = new Set(constraintRows.rows.map((row) => row.conname));
-  for (const required of REQUIRED_CONSTRAINTS) {
-    if (!constraints.has(required)) {
-      throw new Error(`Missing restored constraint ${required}.`);
-    }
-  }
 
   return {
     migrationCheck,
@@ -1136,6 +1181,64 @@ const verifyRestoredJourney = async (
   };
 };
 
+const captureBackupArchive = async (sourceContainer: string) => {
+  const backupTimestamp = new Date().toISOString();
+  const drillStartMs = performance.now();
+  const dumpResult = await runCheckedCommand(
+    "docker",
+    [
+      "exec",
+      sourceContainer,
+      "pg_dump",
+      "-U",
+      "postgres",
+      "-d",
+      "habitarc",
+      "--format=custom",
+      "--no-owner",
+      "--no-acl",
+    ],
+    "Create pg_dump backup archive"
+  );
+  const backupSha256 = createHash("sha256")
+    .update(dumpResult.stdout)
+    .digest("hex");
+  return {
+    backupTimestamp,
+    drillStartMs,
+    archiveBuffer: dumpResult.stdout,
+    backupSha256,
+    durationMs: dumpResult.durationMs,
+  };
+};
+
+const verifySourceNonInterference = async (
+  sourcePool: Pool,
+  preBackupCounts: TableCounts,
+  postRestoreEntryId: string
+) => {
+  const postDrillCounts = await queryTableCounts(sourcePool);
+  assertTableCountsEqual(
+    preBackupCounts,
+    postDrillCounts,
+    "Source database non-interference"
+  );
+  const leakedEntry = await sourcePool.query<{ id: string }>(
+    `SELECT id FROM activity_entry WHERE id = $1`,
+    [postRestoreEntryId]
+  );
+  if (leakedEntry.rows.length > 0) {
+    throw new Error(
+      "Post-restore entry unexpectedly appeared in source database."
+    );
+  }
+  return {
+    preBackupCounts,
+    postDrillCounts,
+    postRestoreEntryAbsentInSource: true,
+  };
+};
+
 const runReadOnlyCloudSqlAudit = async (): Promise<{
   evaluated: CloudSqlBackupStateReport;
   backupsListAccess: { authorized: boolean; diagnostic: string | null };
@@ -1234,11 +1337,10 @@ const main = async () => {
   const runId = randomUUID();
   const sourceContainer = `habitarc-recovery-${runId}-source`;
   const targetContainer = `habitarc-recovery-${runId}-restored`;
-  const secret = randomBytes(48).toString("base64");
-  const password = randomBytes(24).toString("base64url");
+  const secret = randomBytes(SECRET_BYTE_LENGTH).toString("base64");
+  const password = randomBytes(PASSWORD_BYTE_LENGTH).toString("base64url");
   const trustedOrigin = "https://habitarc.example";
 
-  let tempDir: string | undefined;
   let sourcePool: Pool | undefined;
   let targetPool: Pool | undefined;
   let sourceApp: { child: ChildProcess; stopped: Promise<void> } | undefined;
@@ -1249,7 +1351,10 @@ const main = async () => {
       sourceContainer,
       options.postgresImage
     );
-    sourcePool = new Pool({ connectionString: sourceDatabaseUrl, max: 5 });
+    sourcePool = new Pool({
+      connectionString: sourceDatabaseUrl,
+      max: POOL_MAX_CONNECTIONS,
+    });
     await migrate(sourcePool);
     await provisionAccounts(
       createDatabase(sourcePool),
@@ -1300,33 +1405,7 @@ const main = async () => {
     await stopChildProcessGroup(sourceApp.child, sourceApp.stopped);
     sourceApp = undefined;
 
-    tempDir = await mkdtemp(nodePath.join(tmpdir(), "habitarc-recovery-"));
-    const dumpPath = nodePath.join(tempDir, "habitarc.dump");
-    const corruptDumpPath = nodePath.join(tempDir, "habitarc-corrupt.dump");
-
-    const backupTimestamp = new Date().toISOString();
-    const drillStartMs = performance.now();
-    const dumpResult = await runCheckedCommand(
-      "docker",
-      [
-        "exec",
-        sourceContainer,
-        "pg_dump",
-        "-U",
-        "postgres",
-        "-d",
-        "habitarc",
-        "--format=custom",
-        "--no-owner",
-        "--no-acl",
-      ],
-      "Create pg_dump backup archive"
-    );
-    await writeFile(dumpPath, dumpResult.stdout);
-    const backupSha256 = createHash("sha256")
-      .update(dumpResult.stdout)
-      .digest("hex");
-
+    const backup = await captureBackupArchive(sourceContainer);
     const targetDatabaseUrl = await startPostgresContainer(
       targetContainer,
       options.postgresImage
@@ -1337,24 +1416,9 @@ const main = async () => {
       targetIdentifier: targetContainer,
     });
 
-    const corruptBuffer = dumpResult.stdout.subarray(0, CORRUPT_ARCHIVE_BYTES);
-    await writeFile(corruptDumpPath, corruptBuffer);
-    const corruptAttempt = await runCommand(
-      "docker",
-      [
-        "exec",
-        "-i",
-        targetContainer,
-        "pg_restore",
-        "-U",
-        "postgres",
-        "-d",
-        "habitarc",
-        "--no-owner",
-        "--no-acl",
-        "--exit-on-error",
-      ],
-      corruptBuffer
+    const corruptAttempt = await runPgRestore(
+      targetContainer,
+      backup.archiveBuffer.subarray(0, CORRUPT_ARCHIVE_BYTES)
     );
     if (corruptAttempt.code === 0) {
       throw new Error(
@@ -1388,28 +1452,22 @@ const main = async () => {
       "Reset isolated target database before retry"
     );
 
-    const intactRestore = await runCheckedCommand(
-      "docker",
-      [
-        "exec",
-        "-i",
-        targetContainer,
-        "pg_restore",
-        "-U",
-        "postgres",
-        "-d",
-        "habitarc",
-        "--no-owner",
-        "--no-acl",
-        "--exit-on-error",
-      ],
-      "Restore intact pg_dump archive",
-      dumpResult.stdout
+    const intactRestore = await runPgRestore(
+      targetContainer,
+      backup.archiveBuffer
     );
+    if (intactRestore.code !== 0) {
+      throw new Error(
+        `Restore intact pg_dump archive failed (${intactRestore.code}): ${intactRestore.stderr.toString("utf-8").trim()}`
+      );
+    }
 
-    targetPool = new Pool({ connectionString: targetDatabaseUrl, max: 5 });
-    await migrate(targetPool);
-    const schemaVerification = await verifyDatabaseInvariants(
+    targetPool = new Pool({
+      connectionString: targetDatabaseUrl,
+      max: POOL_MAX_CONNECTIONS,
+    });
+    // Verify raw pg_restore invariants and counts BEFORE running migrate() for idempotency.
+    const rawRestoreSchema = await verifyDatabaseInvariants(
       targetPool,
       expectedMigrations
     );
@@ -1418,6 +1476,11 @@ const main = async () => {
       snapshot.counts,
       restoredPreWriteCounts,
       "Restored target database"
+    );
+    await migrate(targetPool);
+    const postMigrateSchema = await verifyDatabaseInvariants(
+      targetPool,
+      expectedMigrations
     );
 
     const targetAppPort = await allocatePort();
@@ -1439,32 +1502,23 @@ const main = async () => {
       snapshot,
       targetPool
     );
-
-    const sourcePostDrillCounts = await queryTableCounts(sourcePool);
-    assertTableCountsEqual(
+    const sourceNonInterference = await verifySourceNonInterference(
+      sourcePool,
       snapshot.counts,
-      sourcePostDrillCounts,
-      "Source database non-interference"
+      restoredJourney.postRestoreEntryId
     );
-    const leakedEntry = await sourcePool.query<{ id: string }>(
-      `SELECT id FROM activity_entry WHERE id = $1`,
-      [restoredJourney.postRestoreEntryId]
-    );
-    if (leakedEntry.rows.length > 0) {
-      throw new Error(
-        "Post-restore entry unexpectedly appeared in source database."
-      );
-    }
 
     await stopChildProcessGroup(targetApp.child, targetApp.stopped);
     targetApp = undefined;
 
-    const totalDrillDurationMs = Math.round(performance.now() - drillStartMs);
+    const totalDrillDurationMs = Math.round(
+      performance.now() - backup.drillStartMs
+    );
     const recoveryPointAgeHours =
-      Math.round(
-        (Math.max(0, Date.now() - Date.parse(backupTimestamp)) / 3_600_000) *
-          100
-      ) / 100;
+      computeRecoveryPointAgeHours(
+        backup.backupTimestamp,
+        new Date().toISOString()
+      ) ?? 0;
     const intactRestoreTiming = evaluateRecoveryTiming({
       restoreDurationMs: Math.max(1, intactRestore.durationMs),
       recoveryPointAgeHours,
@@ -1473,7 +1527,6 @@ const main = async () => {
       restoreDurationMs: Math.max(1, totalDrillDurationMs),
       recoveryPointAgeHours,
     });
-
     const cloudSqlAudit = options.auditGcloud
       ? await runReadOnlyCloudSqlAudit()
       : null;
@@ -1482,11 +1535,11 @@ const main = async () => {
       commit,
       postgresImage: options.postgresImage,
       backup: {
-        timestamp: backupTimestamp,
+        timestamp: backup.backupTimestamp,
         format: "pg_dump --format=custom --no-owner --no-acl",
-        sizeBytes: dumpResult.stdout.length,
-        sha256: backupSha256,
-        durationMs: dumpResult.durationMs,
+        sizeBytes: backup.archiveBuffer.length,
+        sha256: backup.backupSha256,
+        durationMs: backup.durationMs,
       },
       isolation: {
         sourceContainer,
@@ -1509,17 +1562,18 @@ const main = async () => {
         exitCode: intactRestore.code,
         durationMs: intactRestore.durationMs,
       },
-      schemaVerification,
+      schemaVerification: {
+        rawRestoreVerifiedBeforeMigrate: true,
+        postMigrateIdempotencyVerified:
+          postMigrateSchema.migrationCheck.matches,
+        ...rawRestoreSchema,
+      },
       restoredJourneyVerification: {
         accounts: snapshot.accounts,
         ...restoredJourney,
         restoredPreWriteCounts,
       },
-      sourceNonInterference: {
-        preBackupCounts: snapshot.counts,
-        postDrillCounts: sourcePostDrillCounts,
-        postRestoreEntryAbsentInSource: true,
-      },
+      sourceNonInterference,
       timingTargets: {
         intactRestore: intactRestoreTiming,
         totalDrillIncludingFailureAndRetry: totalDrillTiming,
@@ -1548,9 +1602,6 @@ const main = async () => {
       targetPool?.end(),
       runCommand("docker", ["rm", "--force", "--volumes", sourceContainer]),
       runCommand("docker", ["rm", "--force", "--volumes", targetContainer]),
-      tempDir === undefined
-        ? Promise.resolve()
-        : rm(tempDir, { recursive: true, force: true }),
     ]);
   }
 };

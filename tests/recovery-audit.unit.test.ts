@@ -7,6 +7,7 @@ import {
   MAX_RESTORE_DURATION_MS,
   assertIsolatedRecoveryTarget,
   compareMigrationJournal,
+  computeRecoveryPointAgeHours,
   evaluateCloudSqlBackupState,
   evaluateRecoveryTiming,
 } from "../scripts/recovery-audit";
@@ -295,6 +296,50 @@ test("evaluateCloudSqlBackupState distinguishes READY runnable backups from STOP
   expect(disabledReport.backups.recoveryPointAgeHours).toBeNull();
   expect(disabledReport.backups.within24HourRpo).toBe(false);
   expect(disabledReport.blockers).toHaveLength(2);
+
+  const failedAndDatelessReports = [
+    evaluateCloudSqlBackupState(
+      baseInstance,
+      [
+        {
+          name: "backup-failed",
+          operationType: "BACKUP_VOLUME",
+          status: "DONE",
+          startTime: "2026-12-10T09:00:00.000Z",
+          endTime: "2026-12-10T09:01:00.000Z",
+          error: { errors: [{ code: "INTERNAL_ERROR" }] },
+        },
+      ],
+      "2026-12-10T10:00:00.000Z"
+    ),
+    evaluateCloudSqlBackupState(
+      baseInstance,
+      [
+        {
+          name: "backup-no-timestamp",
+          operationType: "BACKUP_VOLUME",
+          status: "DONE",
+        },
+      ],
+      "2026-12-10T10:00:00.000Z"
+    ),
+  ];
+  for (const report of failedAndDatelessReports) {
+    expect(report.status).toBe("BLOCKED");
+    expect(report.backups.within24HourRpo).toBe(false);
+    expect(report.blockers.length).toBeGreaterThanOrEqual(1);
+  }
+  expect(failedAndDatelessReports[0]?.backups.completedCount).toBe(0);
+  expect(failedAndDatelessReports[1]?.backups.recoveryPointAgeHours).toBeNull();
+  expect(
+    computeRecoveryPointAgeHours(
+      "2026-12-10T04:00:00.000Z",
+      "2026-12-10T10:30:00.000Z"
+    )
+  ).toBe(6.5);
+  expect(
+    computeRecoveryPointAgeHours("not-a-date", "2026-12-10T10:30:00.000Z")
+  ).toBeNull();
 });
 
 test("compareMigrationJournal detects exact ordered matches, missing tags, and unexpected hashes", () => {

@@ -136,6 +136,21 @@ const parseIsoMs = (value: string | null): number | null => {
 const roundTwoDecimals = (value: number): number =>
   Math.round(value * 100) / 100;
 
+/** Compute non-negative recovery-point age in hours rounded to two decimal places. */
+export const computeRecoveryPointAgeHours = (
+  backupTimestampIso: string | null,
+  evaluatedAtIso: string
+): number | null => {
+  const backupMs = parseIsoMs(backupTimestampIso);
+  const evaluatedAtMs = parseIsoMs(evaluatedAtIso);
+  if (backupMs === null || evaluatedAtMs === null) {
+    return null;
+  }
+  return roundTwoDecimals(
+    Math.max(0, (evaluatedAtMs - backupMs) / MS_PER_HOUR)
+  );
+};
+
 const pickLatestRecordByTimestamp = (
   records: readonly Record<string, unknown>[]
 ): Record<string, unknown> | undefined => {
@@ -183,7 +198,7 @@ const summarizeCloudSqlInstance = (
 
 const summarizeLatestBackup = (
   latestBackupRecord: Record<string, unknown> | undefined,
-  evaluatedAtMs: number
+  evaluatedAtIso: string
 ): {
   latestBackup: CloudSqlBackupOperationSummary | null;
   recoveryPointAgeHours: number | null;
@@ -200,13 +215,10 @@ const summarizeLatestBackup = (
       ? roundTwoDecimals((endMs - startMs) / MS_PER_SECOND)
       : null;
   const backupContext = asRecord(readProp(latestBackupRecord, "backupContext"));
-  const referenceMs = endMs ?? startMs;
-  const recoveryPointAgeHours =
-    referenceMs === null
-      ? null
-      : roundTwoDecimals(
-          Math.max(0, (evaluatedAtMs - referenceMs) / MS_PER_HOUR)
-        );
+  const recoveryPointAgeHours = computeRecoveryPointAgeHours(
+    endTime ?? startTime,
+    evaluatedAtIso
+  );
   return {
     latestBackup: {
       name: readStringProp(latestBackupRecord, "name"),
@@ -219,13 +231,21 @@ const summarizeLatestBackup = (
   };
 };
 
-const collectCloudSqlBlockers = (
-  backupsEnabled: boolean,
-  instance: CloudSqlInstanceSummary,
-  latestBackup: CloudSqlBackupOperationSummary | null,
-  recoveryPointAgeHours: number | null,
-  within24HourRpo: boolean
-): string[] => {
+interface CloudSqlBlockerInput {
+  backupsEnabled: boolean;
+  instance: CloudSqlInstanceSummary;
+  latestBackup: CloudSqlBackupOperationSummary | null;
+  recoveryPointAgeHours: number | null;
+  within24HourRpo: boolean;
+}
+
+const collectCloudSqlBlockers = ({
+  backupsEnabled,
+  instance,
+  latestBackup,
+  recoveryPointAgeHours,
+  within24HourRpo,
+}: CloudSqlBlockerInput): string[] => {
   const blockers: string[] = [];
   if (!backupsEnabled) {
     blockers.push("Automated Cloud SQL backups are disabled.");
@@ -237,7 +257,9 @@ const collectCloudSqlBlockers = (
   }
   if (latestBackup === null) {
     blockers.push("No completed BACKUP_VOLUME operation was observed.");
-  } else if (!within24HourRpo && recoveryPointAgeHours !== null) {
+  } else if (recoveryPointAgeHours === null) {
+    blockers.push("Latest backup is missing a valid completion timestamp.");
+  } else if (!within24HourRpo) {
     blockers.push(
       `Latest backup age (${recoveryPointAgeHours}h) exceeds the ${MAX_RECOVERY_POINT_AGE_HOURS}h recovery-point target.`
     );
@@ -282,11 +304,12 @@ export const evaluateCloudSqlBackupState = (
   const completedBackups = operationRecords.filter(
     (op) =>
       readStringProp(op, "operationType") === "BACKUP_VOLUME" &&
-      readStringProp(op, "status") === "DONE"
+      readStringProp(op, "status") === "DONE" &&
+      readProp(op, "error") === undefined
   );
   const { latestBackup, recoveryPointAgeHours } = summarizeLatestBackup(
     pickLatestRecordByTimestamp(completedBackups),
-    evaluatedAtMs
+    evaluatedAtIso
   );
 
   const updateOps = operationRecords.filter(
@@ -306,13 +329,13 @@ export const evaluateCloudSqlBackupState = (
   const within24HourRpo =
     recoveryPointAgeHours !== null &&
     recoveryPointAgeHours <= MAX_RECOVERY_POINT_AGE_HOURS;
-  const blockers = collectCloudSqlBlockers(
+  const blockers = collectCloudSqlBlockers({
     backupsEnabled,
-    instanceSummary,
+    instance: instanceSummary,
     latestBackup,
     recoveryPointAgeHours,
-    within24HourRpo
-  );
+    within24HourRpo,
+  });
 
   return {
     status: blockers.length === 0 ? "READY" : "BLOCKED",
