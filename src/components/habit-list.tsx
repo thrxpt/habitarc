@@ -94,7 +94,7 @@ export const HabitList = ({
               habit.archivedFrom === null || habit.archivedFrom > tomorrow;
             return (
               <li id={`habit-${habit.id}`} key={habit.id} className="py-5">
-                <h3 className="mb-2 text-lg font-[650]">
+                <h3 className="mb-2 text-lg font-[650] wrap-anywhere">
                   {habit.template.name}
                 </h3>
                 <dl className="flex flex-col gap-3">
@@ -182,14 +182,14 @@ export const HabitList = ({
                 <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
                   <a
                     href={`/habits/${encodeURIComponent(habit.id)}/history`}
-                    className="underline"
+                    className="inline-flex min-h-6 items-center py-0.5 underline"
                   >
                     View history
                     <span className="sr-only"> for {habit.template.name}</span>
                   </a>
                   <a
                     href={`/reports?habitId=${encodeURIComponent(habit.id)}`}
-                    className="underline"
+                    className="inline-flex min-h-6 items-center py-0.5 underline"
                   >
                     {"View progress report "}
                     <span className="sr-only">

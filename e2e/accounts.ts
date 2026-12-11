@@ -18,6 +18,11 @@ export const E2E_ACCOUNTS = [
     role: "participant",
   },
   {
+    name: "A11y Participant",
+    email: "a11y@example.test",
+    role: "participant",
+  },
+  {
     name: "Program Manager",
     email: "manager@example.test",
     role: "program-manager",

@@ -320,7 +320,7 @@ const TodayHabitCard = ({
   return (
     <li id={`today-habit-${habit.id}`} className="py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h4 className="text-lg font-[650]">{template.name}</h4>
+        <h4 className="text-lg font-[650] wrap-anywhere">{template.name}</h4>
         <span className="text-muted-foreground text-sm">
           {formatTemplateRange(template)}
         </span>
@@ -505,7 +505,7 @@ export const TodayPanel = ({
           </p>
           <a
             href="#template-library-heading"
-            className="text-primary font-medium underline"
+            className="text-primary inline-flex min-h-6 items-center py-0.5 font-medium underline"
           >
             Browse Activity Templates to start a Habit
           </a>
