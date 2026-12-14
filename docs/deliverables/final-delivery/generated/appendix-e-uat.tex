@@ -1,0 +1,507 @@
+\section{Appendix E: Independent Final UAT Execution Record (BunnyFit, v1.0.0)}\label{app:uat}
+\subsection{Habitarc Sprint 3 (Final Release): UAT Quick Test}
+Everything is tested in the browser; no API tool is needed. Fill in the results in this file and return it with the \code{evidence/\allowbreak{}} folder.
+
+\subsubsection{Test round}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{46.8mm} >{\RaggedRight\arraybackslash}p{126.4mm}}
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Product team & Habitarc: 67070501063 Theeraphat Jaingam, 67070501058 Chanya Poolketkij \\
+\addlinespace[2pt]
+UAT team & BunnyFit: 67070501064 Nakagamon Saengdara, 67070501078 Onsinee Chot\-chuang\-sakul\-chai \\
+\addlinespace[2pt]
+URL & \url{https://sd31d6c61-4d7hbszvwq-as.a.run.app} \\
+\addlinespace[2pt]
+Release tag /\allowbreak{} commit & \code{v1.\allowbreak{}0.\allowbreak{}0} (commit \code{dbc97d778b81\allowbreak{}06a879085287\allowbreak{}1b17600f716f\allowbreak{}a9d5}) \\
+\addlinespace[2pt]
+Cloud Run revision & \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq} \\
+\addlinespace[2pt]
+Test date (Asia/\allowbreak{}Bangkok) & 2026-12-12 (items 1 to 6, tester Onsinee; items 7 to 10, tester Nakagamon) \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Scope}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{46.8mm} >{\RaggedRight\arraybackslash}p{126.4mm}}
+\toprule
+\textbf{Group} & \textbf{Items} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Group} & \textbf{Items} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\textbf{New in Sprint 3} (7-day \& 30-day progress reports \code{F11}) & 9 \\
+\addlinespace[2pt]
+\textbf{Sprint 2 features} (\code{F06} history \& corrections, \code{F07} goal revisions, \code{F08} template \& habit lifecycle, \code{F09} streaks, \code{F10} in-app reminders) & 5, 6, 7, 8, 10 \\
+\addlinespace[2pt]
+\textbf{Sprint 3 system quality} (access control, invalid-input messages, persistence) & 1, 3, 4, and the rejection steps in 5, 6, 7 \\
+\addlinespace[2pt]
+\textbf{Re-test of Lab 6 fixes \& Lab 7 change} (required/\allowbreak{}optional field markers \code{\#44}/\allowbreak{}\code{\#49}, inline Habit setup \code{\#51}) & 2 \\
+\addlinespace[2pt]
+Sprint 1 core journey that must still work (\code{F01}--\code{F05}) & 1, 2, 3, 4 \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Before you start}
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item Finish on one date; do not cross midnight (\code{Asia/\allowbreak{}Bangkok}, shown as \code{Account date} on Today).
+\item No database reset is needed. Use the synthetic prefix \textbf{\code{UAT-\allowbreak{}F1}} (if re-running after a fix, change to \textbf{\code{UAT-\allowbreak{}F2}}).
+\item Run items 1 to 10 in order. Later items use the template and Habits created in earlier items.
+\item Accounts: \code{manager@habitarc.\allowbreak{}test}, \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}, \code{participant2\allowbreak{}@habitarc.\allowbreak{}test}. Passwords are sent separately in a private chat.
+\item Always click \textbf{Sign out} before switching accounts (or use a separate private/incognito window per role).
+\item For each item write \code{PASS} (every step matches), \code{FAIL} (write what you actually saw), or \code{BLOCKED} (write why). \code{BLOCKED} is not a pass.
+\item Take at least one screenshot per item (PNG/JPG in \code{evidence/\allowbreak{}}, ASCII filenames with no spaces). No password may appear in a screenshot.
+\end{enumerate}
+\vspace{4pt}\hrule\vspace{6pt}
+\subsubsection{\texorpdfstring{1. Sign in, invalid credentials, and sign out (\code{UAT-\allowbreak{}S1-\allowbreak{}04}, \code{F01})}{1. Sign in, invalid credentials, and sign out (UAT-S1-04, F01)}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Signed out, open \code{/\allowbreak{}} and sign in as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test} with a wrong password \code{Wrong\allowbreak{}Password123!} & Alert: "Email or password is incorrect. Please try again." Password field is cleared. \\
+\addlinespace[2pt]
+2 & Sign in as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test} with the correct password & Lands on "Your workspace"; header shows \code{Role:\allowbreak{} Participant}, \code{Account Timezone:\allowbreak{} Asia/\allowbreak{}Bangkok}, and "Sign out". \\
+\addlinespace[2pt]
+3 & Click "Sign out" & Returns to "Sign in to Habitarc". \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Onsinee  \textbf{Date and time:} 2026-12-12, about 20:43 (Asia/Bangkok, from the screenshot clock)
+
+\textbf{Actual result (what you saw):}
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item Wrong password for \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}: alert "Email or password is incorrect. Please try again." and the Password field was cleared (\code{EV-\allowbreak{}UAT-\allowbreak{}01a-\allowbreak{}wrong-\allowbreak{}password.\allowbreak{}png}).
+\item Correct password: "Your workspace" with \code{Signed in as participant1\allowbreak{}@habitarc.\allowbreak{}test}, \code{Role:\allowbreak{} Participant}, \code{Account Timezone:\allowbreak{} Asia/\allowbreak{}Bangkok}, and a Sign out button (\code{EV-\allowbreak{}UAT-\allowbreak{}01b-\allowbreak{}workspace.\allowbreak{}png}).
+\item Sign out: returned to "Sign in to Habitarc" with empty Email and Password fields (\code{EV-\allowbreak{}UAT-\allowbreak{}01c-\allowbreak{}signed-\allowbreak{}out.\allowbreak{}png}). The two fields and their labels are drawn with a red error border, although no error message is shown.
+\end{enumerate}
+\subsubsection{\texorpdfstring{2. Create template, inline Habit setup, and complete Today (\code{UAT-\allowbreak{}S1-\allowbreak{}01}, re-test of \code{\#44}/\code{\#49} \& \code{\#51})}{2. Create template, inline Habit setup, and complete Today (UAT-S1-01, re-test of \#44/\#49 \& \#51)}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Sign in as \code{manager@habitarc.\allowbreak{}test}. Inspect \textbf{Create Activity Template} before typing & Form shows \code{* Required} guidance, \code{*} on required fields (\code{Name}, \code{Minimum}, \code{Maximum}), and \code{Description (optional)}. \\
+\addlinespace[2pt]
+2 & Create template: Name \code{UAT-\allowbreak{}F1 Focused Study}, Description \code{Synthetic study block}, Measurement Unit \code{minutes}, Minimum \code{5}, Maximum \code{45}; click \textbf{Create Activity Template} & \code{UAT-\allowbreak{}F1 Focused Study} appears under \textbf{Published Activity Templates} showing \code{5-\allowbreak{}45 minutes}. \\
+\addlinespace[2pt]
+3 & Click \textbf{Sign out}, sign in as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}, scroll to \textbf{Activity Template library}, and click \code{UAT-\allowbreak{}F1 Focused Study} & \textbf{Start your Habit} opens \textbf{inline directly underneath} \code{UAT-\allowbreak{}F1 Focused Study} (not at the bottom of the list). \\
+\addlinespace[2pt]
+4 & Set \code{Daily Target} = \code{60}, select all 7 weekdays (\code{Monday}--\code{Sunday}), click \textbf{Start Habit} & Shows \code{Your Habit is saved.\allowbreak{}} and appears in \textbf{Your Habits} and \textbf{Today $\rightarrow$ Scheduled for today} at \code{0 /\allowbreak{} 60 minutes} (\code{0\% .\allowbreak{} In progress}). \\
+\addlinespace[2pt]
+5 & Under \textbf{Today $\rightarrow$ Scheduled for today}, click \textbf{Add entry} on \code{UAT-\allowbreak{}F1 Focused Study}, record \code{25} minutes three times (\code{Save entry} each time) & After 3 entries: \code{75 /\allowbreak{} 60 minutes}, \code{125\% .\allowbreak{} Completed}, 3 individual entries (\code{Entry 1}--\code{Entry 3}), progress bar filled to 100\% (not overflowing). \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Onsinee  \textbf{Date and time:} 2026-12-12, about 20:51 to 21:07 (Asia/Bangkok, from the screenshot file times)
+
+\textbf{Actual result (what you saw):}
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item Manager form before typing: \code{* Required}, \code{*} on Name / Minimum / Maximum, and \code{Description (optional)} were shown (\code{EV-\allowbreak{}UAT-\allowbreak{}02a-\allowbreak{}manager-\allowbreak{}form.\allowbreak{}png}).
+\item Created \code{UAT-\allowbreak{}F1 Focused Study} (\code{Synthetic study block}, minutes, 5 to 45). The form reset and the template appeared under Published Activity Templates as \code{5-\allowbreak{}45 minutes} (\code{EV-\allowbreak{}UAT-\allowbreak{}02b-\allowbreak{}form-\allowbreak{}filled.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}02c-\allowbreak{}template-\allowbreak{}created.\allowbreak{}png}).
+\item As \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}, selecting \code{UAT-\allowbreak{}F1 Focused Study} opened \textbf{Start your Habit} directly under that card, with \code{* Required}, \code{Daily Target *} and \code{Schedule *} (\code{EV-\allowbreak{}UAT-\allowbreak{}02d-\allowbreak{}inline-\allowbreak{}setup.\allowbreak{}png}).
+\item Daily Target 60, all 7 weekdays, \textbf{Start Habit}: \code{Your Habit is saved.\allowbreak{}} was shown (seen by the tester; not captured in a screenshot). The Habit appeared in Today at \code{0 /\allowbreak{} 60 minutes}, \code{0\% .\allowbreak{} In progress}, and in Your Habits as \code{60 minutes}, \code{Every day}, \code{Started 2026-\allowbreak{}12-\allowbreak{}12} (\code{EV-\allowbreak{}UAT-\allowbreak{}02e-\allowbreak{}form-\allowbreak{}filled-\allowbreak{}60.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}02f-\allowbreak{}habit-\allowbreak{}in-\allowbreak{}today.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}02g-\allowbreak{}your-\allowbreak{}habits.\allowbreak{}png}).
+\item After three entries of 25 minutes: \code{75 /\allowbreak{} 60 minutes}, \code{125\% .\allowbreak{} Completed}, \code{Entry 1} to \code{Entry 3} (25 minutes each, 2026-12-12), progress bar full and not overflowing (\code{EV-\allowbreak{}UAT-\allowbreak{}02h-\allowbreak{}completed.\allowbreak{}png}). The intermediate values (41\% and 83\%) were not captured.
+\end{enumerate}
+\subsubsection{\texorpdfstring{3. Access by role and cross-participant isolation (\code{UAT-\allowbreak{}S1-\allowbreak{}04}, \code{F01}/\code{F02}/\code{F06}/\code{F11})}{3. Access by role and cross-participant isolation (UAT-S1-04, F01/F02/F06/F11)}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Still as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}, check the workspace and copy the URL of \textbf{View history} on \code{UAT-\allowbreak{}F1 Focused Study} (\code{/\allowbreak{}habits/\allowbreak{}<id>/\allowbreak{}history}) & No \textbf{Create Activity Template} form is shown to a Participant. \\
+\addlinespace[2pt]
+2 & Sign out, sign in as \code{manager@habitarc.\allowbreak{}test} & Only \textbf{Activity Templates} and \textbf{Published Activity Templates} are shown; no \textbf{Today} or \textbf{Your Habits}. \\
+\addlinespace[2pt]
+3 & Still as Manager, open \code{/\allowbreak{}reports}, then open Participant 1's copied \code{/\allowbreak{}habits/\allowbreak{}<id>/\allowbreak{}history} URL & \code{/\allowbreak{}reports} shows "Report unavailable"; the history URL shows "History unavailable". No participant data appears. \\
+\addlinespace[2pt]
+4 & Sign out, sign in as \code{participant2\allowbreak{}@habitarc.\allowbreak{}test} & \code{UAT-\allowbreak{}F1 Focused Study} appears in \textbf{Activity Template library}, but Participant 1's Habit and entries are absent from \textbf{Today} and \textbf{Your Habits}. \\
+\addlinespace[2pt]
+5 & Still as Participant 2, open Participant 1's copied \code{/\allowbreak{}habits/\allowbreak{}<id>/\allowbreak{}history} URL & Shows "History unavailable"; none of Participant 1's entries are visible. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Onsinee  \textbf{Date and time:} 2026-12-12, about 21:11 to 21:26 (Asia/Bangkok, from the screenshot file times)
+
+\textbf{Actual result (what you saw):}
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item As \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}, the workspace shows Today, Your Habits and Activity Template library, and no \textbf{Create Activity Template} form anywhere on the page (\code{EV-\allowbreak{}UAT-\allowbreak{}03i-\allowbreak{}p1-\allowbreak{}workspace-\allowbreak{}top.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}03j-\allowbreak{}p1-\allowbreak{}workspace-\allowbreak{}bottom.\allowbreak{}png}). \textbf{View history} on \code{UAT-\allowbreak{}F1 Focused Study} opened \code{/\allowbreak{}habits/\allowbreak{}e9a0eed6-\allowbreak{}98ba-\allowbreak{}4f06-\allowbreak{}a8f1-\allowbreak{}33c89e79a5bb\allowbreak{}/\allowbreak{}history} with \code{75 /\allowbreak{} 60 minutes .\allowbreak{} 125\% .\allowbreak{} Completed} and 3 entries (\code{EV-\allowbreak{}UAT-\allowbreak{}03a-\allowbreak{}p1-\allowbreak{}history-\allowbreak{}url.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}03b-\allowbreak{}p1-\allowbreak{}history.\allowbreak{}png}).
+\item As \code{manager@habitarc.\allowbreak{}test}, only Activity Templates (Create Activity Template and Published Activity Templates) is shown; there is no Today or Your Habits (\code{EV-\allowbreak{}UAT-\allowbreak{}03c-\allowbreak{}manager-\allowbreak{}workspace.\allowbreak{}png}).
+\item As Manager, \code{/\allowbreak{}reports} shows "Report unavailable" (\code{EV-\allowbreak{}UAT-\allowbreak{}03d-\allowbreak{}manager-\allowbreak{}reports.\allowbreak{}png}). Pasting the copied participant1 history URL shows "History unavailable", with no participant data (\code{EV-\allowbreak{}UAT-\allowbreak{}03h-\allowbreak{}manager-\allowbreak{}history.\allowbreak{}png}).
+\item As \code{participant2\allowbreak{}@habitarc.\allowbreak{}test}, \code{UAT-\allowbreak{}F1 Focused Study} is in the Activity Template library. Today and Your Habits show only participant2's own Habit \code{Retest44 Valid 01}; no participant1 Habit or entries appear (\code{EV-\allowbreak{}UAT-\allowbreak{}03f-\allowbreak{}p2-\allowbreak{}workspace.\allowbreak{}png}).
+\item As participant2, the same participant1 history URL shows "History unavailable", with no entries visible (\code{EV-\allowbreak{}UAT-\allowbreak{}03g-\allowbreak{}p2-\allowbreak{}history.\allowbreak{}png}).
+\end{enumerate}
+\subsubsection{\texorpdfstring{4. Data is kept after reload and fresh sign-in (\code{UAT-\allowbreak{}S1-\allowbreak{}05}, \code{F05})}{4. Data is kept after reload and fresh sign-in (UAT-S1-05, F05)}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Sign out, sign in as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}, and hard-reload (\code{Ctrl+Shift+R} /\allowbreak{} \code{Cmd+Shift+R}) & \code{UAT-\allowbreak{}F1 Focused Study} still shows \code{75 /\allowbreak{} 60 minutes} (\code{125\% .\allowbreak{} Completed}, 3 entries). \\
+\addlinespace[2pt]
+2 & Click \textbf{Sign out}, open a fresh private/\allowbreak{}incognito window, open the app, and sign in as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test} & Same Habit and 3 entries (\code{75 /\allowbreak{} 60 minutes}, \code{125\% .\allowbreak{} Completed}), with no duplicate rows. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Onsinee  \textbf{Date and time:} 2026-12-12, about 21:30 to 21:36 (Asia/Bangkok, from the screenshot clock and file times)
+
+\textbf{Actual result (what you saw):}
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item Signed in again as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test} and hard-reloaded: \code{UAT-\allowbreak{}F1 Focused Study} still shows \code{75 /\allowbreak{} 60 minutes}, \code{125\% .\allowbreak{} Completed}, with \code{Entry 1} to \code{Entry 3} (25 minutes each, 2026-12-12), and appears once in Your Habits (\code{EV-\allowbreak{}UAT-\allowbreak{}04a-\allowbreak{}reload-\allowbreak{}top.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}04b-\allowbreak{}reload-\allowbreak{}bottom.\allowbreak{}png}).
+\item After Sign out, in a fresh private window (the PRIVATE badge is visible in the address bar), signed in as participant1: the same Habit shows \code{75 /\allowbreak{} 60 minutes}, \code{125\% .\allowbreak{} Completed} and the same 3 entries (\code{EV-\allowbreak{}UAT-\allowbreak{}04c-\allowbreak{}incognito-\allowbreak{}today.\allowbreak{}png}). \code{UAT-\allowbreak{}F1 Focused Study} appears once in Today and once in Your Habits (Started 2026-12-12, 60 minutes, Every day), with no duplicate rows (\code{EV-\allowbreak{}UAT-\allowbreak{}04d-\allowbreak{}incognito-\allowbreak{}habits.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}04e-\allowbreak{}incognito-\allowbreak{}full-\allowbreak{}page.\allowbreak{}png}).
+\end{enumerate}
+\subsubsection{\texorpdfstring{5. History, Lifetime Streaks, and entry edit/delete (\code{UAT-\allowbreak{}F06}, \code{UAT-\allowbreak{}F09}), as Participant 1}{5. History, Lifetime Streaks, and entry edit/delete (UAT-F06, UAT-F09), as Participant 1}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Under \textbf{Your Habits} $\rightarrow$ \code{UAT-\allowbreak{}F1 Focused Study}, click \textbf{View history} & Shows \textbf{Lifetime Streaks} (\code{Current Streak:\allowbreak{} 1 day}, \code{Longest Streak:\allowbreak{} 1 day}) and today's date with \code{75 /\allowbreak{} 60 minutes .\allowbreak{} 125\% .\allowbreak{} Completed} and 3 entries. \\
+\addlinespace[2pt]
+2 & Click \textbf{Edit entry} on one \code{25 minutes} row, enter \code{46}, click \textbf{Save changes} & Rejected with validation error (\code{Amount must be a whole number from 5 to 45 minutes.\allowbreak{}}). Form stays open. \\
+\addlinespace[2pt]
+3 & Change amount to \code{15} and click \textbf{Save changes} & Shows "Entry updated." Today updates to \code{65 /\allowbreak{} 60 minutes .\allowbreak{} 108\% .\allowbreak{} Completed}. \\
+\addlinespace[2pt]
+4 & Click \textbf{Delete entry} on another \code{25 minutes} row, then click \textbf{Confirm deletion} & Shows "Entry deleted." Today updates to \code{40 /\allowbreak{} 60 minutes .\allowbreak{} 66\% .\allowbreak{} In progress}, and \textbf{Lifetime Streaks} updates to \code{Current Streak:\allowbreak{} 0 days}, \code{Longest Streak:\allowbreak{} 0 days}. \\
+\addlinespace[2pt]
+5 & Click \textbf{Edit entry} on the remaining \code{15 minutes} row, change to \code{35}, click \textbf{Save changes} & Today reaches \code{60 /\allowbreak{} 60 minutes .\allowbreak{} 100\% .\allowbreak{} Completed}, and \textbf{Lifetime Streaks} returns to \code{Current Streak:\allowbreak{} 1 day}, \code{Longest Streak:\allowbreak{} 1 day}. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Onsinee  \textbf{Date and time:} 2026-12-12, about 21:40 to 21:44 (Asia/Bangkok, from the screenshot file times)
+
+\textbf{Actual result (what you saw):}
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item \textbf{View history} on \code{UAT-\allowbreak{}F1 Focused Study} showed \code{Current Streak 1 day}, \code{Longest Streak 1 day}, and 2026-12-12 at \code{75 /\allowbreak{} 60 minutes .\allowbreak{} 125\% .\allowbreak{} Completed} with three 25-minute entries (\code{EV-\allowbreak{}UAT-\allowbreak{}05a-\allowbreak{}history.\allowbreak{}png}).
+\item \textbf{Edit entry} with \code{46}, \textbf{Save changes}: rejected with "Amount must be a whole number from 5 to 45 minutes."; the form stayed open and the Amount field was marked in red (\code{EV-\allowbreak{}UAT-\allowbreak{}05b-\allowbreak{}edit-\allowbreak{}46-\allowbreak{}rejected.\allowbreak{}png}).
+\item Amount changed to \code{15}, \textbf{Save changes}: "Entry updated." and \code{65 /\allowbreak{} 60 minutes .\allowbreak{} 108\% .\allowbreak{} Completed} (\code{EV-\allowbreak{}UAT-\allowbreak{}05c-\allowbreak{}entry-\allowbreak{}updated-\allowbreak{}15.\allowbreak{}png}).
+\item \textbf{Delete entry} on a 25-minute row showed "Delete the entry for 25 minutes on 2026-12-12?" with \textbf{Confirm deletion} and \textbf{Cancel} (\code{EV-\allowbreak{}UAT-\allowbreak{}05d-\allowbreak{}delete-\allowbreak{}confirm.\allowbreak{}png}). After \textbf{Confirm deletion}: "Entry deleted.", \code{40 /\allowbreak{} 60 minutes .\allowbreak{} 66\% .\allowbreak{} In progress}, and \code{Current Streak 0 days}, \code{Longest Streak 0 days} (\code{EV-\allowbreak{}UAT-\allowbreak{}05e-\allowbreak{}entry-\allowbreak{}deleted.\allowbreak{}png}).
+\item The 15-minute row edited to \code{35}: "Entry updated.", \code{60 /\allowbreak{} 60 minutes .\allowbreak{} 100\% .\allowbreak{} Completed} (35 and 25 minutes), and the streaks returned to \code{1 day} / \code{1 day} (\code{EV-\allowbreak{}UAT-\allowbreak{}05f-\allowbreak{}edit-\allowbreak{}35-\allowbreak{}completed.\allowbreak{}png}).
+\end{enumerate}
+\subsubsection{\texorpdfstring{6. Revise goal and schedule for tomorrow (\code{UAT-\allowbreak{}F07}), as Participant 1}{6. Revise goal and schedule for tomorrow (UAT-F07), as Participant 1}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Return to workspace (\textbf{Back to workspace}). Under \textbf{Your Habits} $\rightarrow$ \code{UAT-\allowbreak{}F1 Focused Study}, click \textbf{Edit goal settings} & Shows "Changes begin on \code{<tomorrow>} in your Account Timezone (Asia/\allowbreak{}Bangkok)." \\
+\addlinespace[2pt]
+2 & Enter \code{Daily Target} = \code{4} (below template min \code{5}) and click \textbf{Save tomorrow's settings} & Rejected: "Daily Target must be a whole number from 5 to 1,440 minutes." \\
+\addlinespace[2pt]
+3 & Set \code{Daily Target} = \code{45}, uncheck \code{Sunday}, click \textbf{Save tomorrow's settings} & Shows "Goal settings saved for \code{<tomorrow>}." Card shows \textbf{Pending settings from \code{<tomorrow>}}: \code{45 minutes .\allowbreak{} Monday, Tuesday, Wednesday, Thursday, Friday, Saturday}. \\
+\addlinespace[2pt]
+4 & Check \textbf{Current Daily Target} and \textbf{Today} & Today still uses \code{60 minutes} (\code{60 /\allowbreak{} 60 minutes .\allowbreak{} 100\% .\allowbreak{} Completed}); tomorrow's revision does not alter today. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Onsinee  \textbf{Date and time:} 2026-12-12, about 21:45 to 21:47 (Asia/Bangkok, from the screenshot file times and clock)
+
+\textbf{Actual result (what you saw):}
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item \textbf{Edit goal settings} on \code{UAT-\allowbreak{}F1 Focused Study} opened the form with Daily Target \code{60} and all 7 weekdays checked, and the text "Changes begin on 2026-12-13 in your Account Timezone (Asia/Bangkok)." (\code{EV-\allowbreak{}UAT-\allowbreak{}06a-\allowbreak{}edit-\allowbreak{}goal-\allowbreak{}open.\allowbreak{}png}).
+\item Daily Target \code{4}, \textbf{Save tomorrow's settings}: rejected with "Daily Target must be a whole number from 5 to 1,440 minutes."; the field was marked in red (\code{EV-\allowbreak{}UAT-\allowbreak{}06b-\allowbreak{}target-\allowbreak{}4-\allowbreak{}rejected.\allowbreak{}png}).
+\item Daily Target \code{45} with Sunday unchecked, \textbf{Save tomorrow's settings}: "Goal settings saved for 2026-12-13." and the card shows "Pending settings from 2026-12-13: 45 minutes \textperiodcentered{} Monday, Tuesday, Wednesday, Thursday, Friday, Saturday" (\code{EV-\allowbreak{}UAT-\allowbreak{}06c-\allowbreak{}saved-\allowbreak{}pending.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}06d-\allowbreak{}saved-\allowbreak{}pending-\allowbreak{}context.\allowbreak{}png}).
+\item The card still shows \code{Current Daily Target 60 minutes} and \code{Current Schedule Every day}. Today shows \code{UAT-\allowbreak{}F1 Focused Study} at \code{60 /\allowbreak{} 60 minutes}, \code{100\% .\allowbreak{} Completed} (Entry 1: 35 minutes, Entry 2: 25 minutes), unchanged (\code{EV-\allowbreak{}UAT-\allowbreak{}06e-\allowbreak{}today-\allowbreak{}unchanged.\allowbreak{}png}).
+\end{enumerate}
+\subsubsection{\texorpdfstring{7. In-app Reminder set, due indicator, and disable (\code{UAT-\allowbreak{}F10}), as Participant 1}{7. In-app Reminder set, due indicator, and disable (UAT-F10), as Participant 1}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Sign out, sign in as \code{manager@habitarc.\allowbreak{}test}, create template \code{UAT-\allowbreak{}F1 Daily Walk} (\code{minutes}, min \code{10}, max \code{60}), sign out, sign in as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test}, and start a Habit on \code{UAT-\allowbreak{}F1 Daily Walk} (\code{Daily Target} = \code{30}, every day, \textbf{no entries recorded}) & \code{UAT-\allowbreak{}F1 Daily Walk} appears in \textbf{Today $\rightarrow$ Scheduled for today} at \code{0 /\allowbreak{} 30 minutes} (\code{0\% .\allowbreak{} In progress}). \\
+\addlinespace[2pt]
+2 & Under \textbf{Your Habits} $\rightarrow$ \code{UAT-\allowbreak{}F1 Daily Walk}, click \textbf{Set Reminder} & Explains reminders are in-app only ("no email, push, background delivery, or snooze"). \\
+\addlinespace[2pt]
+3 & Leave \code{Reminder time} empty and click \textbf{Save Reminder} & Rejected with a field error asking for a valid 24-hour time (\code{HH:\allowbreak{}MM}). \\
+\addlinespace[2pt]
+4 & Enter \code{00:\allowbreak{}01} (already passed today) and click \textbf{Save Reminder} & Shows "Reminder saved for 00:01 (Asia/\allowbreak{}Bangkok)." Card shows \code{Reminder:\allowbreak{} 00:\allowbreak{}01 (Asia/\allowbreak{}Bangkok) .\allowbreak{} In-\allowbreak{}app only}. \\
+\addlinespace[2pt]
+5 & Scroll up to \textbf{Today $\rightarrow$ Scheduled for today} $\rightarrow$ \code{UAT-\allowbreak{}F1 Daily Walk} & Displays due indicator: \code{Reminder due .\allowbreak{} 00:\allowbreak{}01 (Asia/\allowbreak{}Bangkok)}. \\
+\addlinespace[2pt]
+6 & Back in \textbf{Your Habits} $\rightarrow$ \code{UAT-\allowbreak{}F1 Daily Walk}, click \textbf{Edit Reminder} $\rightarrow$ \textbf{Disable Reminder} & Shows "Reminder disabled." Card shows \code{Reminder:\allowbreak{} Off} and the due indicator disappears from \textbf{Today}. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Nakagamon  \textbf{Date and time:} 2026-12-12, about 22:21 to 22:31 (Asia/Bangkok, from the screenshot file times)
+
+\textbf{Actual result (what you saw):} All steps matched the expected results. Observation (not counted as a defect): the Reminder time field is shown in 12-hour AM/PM form (00:01 appears as 12:01 AM), although the page asks for 24-hour time. Evidence: \code{EV-\allowbreak{}UAT-\allowbreak{}07a-\allowbreak{}walk-\allowbreak{}started.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}07b-\allowbreak{}reminder-\allowbreak{}form.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}07c-\allowbreak{}empty-\allowbreak{}rejected.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}07d-\allowbreak{}reminder-\allowbreak{}saved.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}07e-\allowbreak{}due.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}07f-\allowbreak{}disabled-\allowbreak{}today.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}07f-\allowbreak{}disabled.\allowbreak{}png}.
+
+\subsubsection{\texorpdfstring{8. Template maintenance (edit \& archive) with existing Habit preserved (\code{UAT-\allowbreak{}F08})}{8. Template maintenance (edit \& archive) with existing Habit preserved (UAT-F08)}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Sign out, sign in as \code{manager@habitarc.\allowbreak{}test}. Under \textbf{Published Activity Templates} $\rightarrow$ \code{UAT-\allowbreak{}F1 Focused Study}, click \textbf{Edit} & \code{Measurement Unit}, \code{Minimum}, and \code{Maximum} are disabled/\allowbreak{}locked because a Participant Habit already uses this template. \\
+\addlinespace[2pt]
+2 & Change \code{Name} to \code{UAT-\allowbreak{}F1 Deep Study} and save & Shows "UAT-F1 Deep Study was updated." \\
+\addlinespace[2pt]
+3 & Click \textbf{Archive} on \code{UAT-\allowbreak{}F1 Deep Study}, then click \textbf{Confirm archive} & Confirmation states archiving is permanent and existing Habits stay loggable. After confirming: "UAT-F1 Deep Study was archived." and it is removed from \textbf{Published Activity Templates}. \\
+\addlinespace[2pt]
+4 & Sign out, sign in as \code{participant1\allowbreak{}@habitarc.\allowbreak{}test} & \code{UAT-\allowbreak{}F1 Deep Study} is still in \textbf{Your Habits} and \textbf{Today} (\code{60 /\allowbreak{} 60 minutes}, \code{100\% .\allowbreak{} Completed}), while \textbf{Activity Template library} no longer offers it for new Habits. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Nakagamon  \textbf{Date and time:} 2026-12-12, about 22:33 to 22:43 (Asia/Bangkok, from the screenshot file times)
+
+\textbf{Actual result (what you saw):} All steps matched the expected results. Evidence: \code{EV-\allowbreak{}UAT-\allowbreak{}08a-\allowbreak{}fields-\allowbreak{}locked.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}08b-\allowbreak{}renamed.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}08c-\allowbreak{}archive-\allowbreak{}confirm.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}08d-\allowbreak{}archived.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}08e-\allowbreak{}habit-\allowbreak{}preserved.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}08f-\allowbreak{}library.\allowbreak{}png}.
+
+\subsubsection{\texorpdfstring{9. Progress reports: 7-day and 30-day summaries (\code{UAT-\allowbreak{}F11}, Sprint 3), as Participant 1}{9. Progress reports: 7-day and 30-day summaries (UAT-F11, Sprint 3), as Participant 1}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Under \textbf{Your Habits} $\rightarrow$ \code{UAT-\allowbreak{}F1 Deep Study}, click \textbf{View progress report} & Opens \code{/\allowbreak{}reports?habit\allowbreak{}Id=.\allowbreak{}.\allowbreak{}.\allowbreak{}} showing heading \code{UAT-\allowbreak{}F1 Deep Study progress report}, \code{Signed in as .\allowbreak{}.\allowbreak{}.\allowbreak{}}, \textbf{Period totals} (\code{7 calendar dates ending yesterday (Asia/\allowbreak{}Bangkok)}), \textbf{Lifetime Streaks} (\code{Current Streak:\allowbreak{} 1 day}, \code{Longest Streak:\allowbreak{} 1 day}), and \textbf{Daily activity}. \\
+\addlinespace[2pt]
+2 & Check \textbf{Period totals} and \textbf{Daily activity} (for a Habit started today) & Because the report window ends yesterday, shows \code{Recorded activity:\allowbreak{} 0 minutes}, \code{Completed Days:\allowbreak{} 0 of 0 scheduled dates}, \code{Completion Rate:\allowbreak{} Not scheduled}, and \code{This Habit had no tracking dates in the selected period.\allowbreak{}} \\
+\addlinespace[2pt]
+3 & Change \code{Period} to \code{30 calendar dates} and click \textbf{Apply filters} & Updates to \code{30 calendar dates ending yesterday (Asia/\allowbreak{}Bangkok)} with no errors. \\
+\addlinespace[2pt]
+4 & Change \code{Habit} dropdown to \code{UAT-\allowbreak{}F1 Daily Walk} and click \textbf{Apply filters} & Heading updates to \code{UAT-\allowbreak{}F1 Daily Walk progress report}; \textbf{Lifetime Streaks} shows \code{0 days}. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Nakagamon  \textbf{Date and time:} 2026-12-12, about 22:45 to 22:47 (Asia/Bangkok, from the screenshot file times)
+
+\textbf{Actual result (what you saw):} All steps matched the expected results. Evidence: \code{EV-\allowbreak{}UAT-\allowbreak{}09a-\allowbreak{}7day.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}09b-\allowbreak{}30day.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}09c-\allowbreak{}walk.\allowbreak{}png}.
+
+\subsubsection{\texorpdfstring{10. Archive a Habit (permanent end from tomorrow) (\code{UAT-\allowbreak{}F08}), as Participant 1}{10. Archive a Habit (permanent end from tomorrow) (UAT-F08), as Participant 1}}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.5mm} >{\RaggedRight\arraybackslash}p{73.4mm} >{\RaggedRight\arraybackslash}p{88.8mm}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Expected result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Click \textbf{Back to workspace}. Under \textbf{Your Habits} $\rightarrow$ \code{UAT-\allowbreak{}F1 Deep Study}, click \textbf{Archive Habit} & Shows warning that archiving is permanent, ends on \code{<tomorrow>} (exclusive), and today remains active and writable. \\
+\addlinespace[2pt]
+2 & Click \textbf{Confirm archive} & Shows notice: \code{UAT-\allowbreak{}F1 Deep Study is scheduled to end on <tomorrow> (exclusive).\allowbreak{} Today remains active.\allowbreak{}} \\
+\addlinespace[2pt]
+3 & Inspect the \code{UAT-\allowbreak{}F1 Deep Study} card in \textbf{Your Habits} & \code{Tracking period} shows \code{Started <today> .\allowbreak{} Archive begins <tomorrow>}. \textbf{Edit goal settings} and \textbf{Archive Habit} buttons are no longer shown, while \textbf{View history} and \textbf{View progress report} remain available. \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\textbf{Result (PASS / FAIL / BLOCKED):} PASS  \textbf{Tester:} Nakagamon  \textbf{Date and time:} 2026-12-12, about 22:49 to 22:50 (Asia/Bangkok, from the screenshot file times)
+
+\textbf{Actual result (what you saw):} All steps matched the expected results. Evidence: \code{EV-\allowbreak{}UAT-\allowbreak{}10a-\allowbreak{}warning.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}10b-\allowbreak{}scheduled.\allowbreak{}png}, \code{EV-\allowbreak{}UAT-\allowbreak{}10c-\allowbreak{}card.\allowbreak{}png}.
+
+\vspace{4pt}\hrule\vspace{6pt}
+\subsubsection{Problems found (write "None" if there are none)}
+A small wording difference with correct behaviour is not a defect. For a defect, open an Issue at \url{https://github.com/thrxpt/habitarc/issues}
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{18.0mm} >{\RaggedRight\arraybackslash}p{16.4mm} >{\RaggedRight\arraybackslash}p{24.5mm} >{\RaggedRight\arraybackslash}p{39.3mm} >{\RaggedRight\arraybackslash}p{39.3mm} >{\RaggedRight\arraybackslash}p{26.2mm}}
+\toprule
+\textbf{Issue} & \textbf{Item} & \textbf{Steps} & \textbf{Expected} & \textbf{Actual} & \textbf{Severity (Critical /\allowbreak{} Major /\allowbreak{} Minor)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Issue} & \textbf{Item} & \textbf{Steps} & \textbf{Expected} & \textbf{Actual} & \textbf{Severity (Critical /\allowbreak{} Major /\allowbreak{} Minor)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{6}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+None & 1 to 10 & -- & -- & -- & -- \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\emph{Minor observations, not defects, are noted in the Actual result of items 1, 2 and 7.}
+
+\subsubsection{Re-test after a fix (only if Habitarc releases a fix)}
+{
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{16.1mm} >{\RaggedRight\arraybackslash}p{16.1mm} >{\RaggedRight\arraybackslash}p{25.8mm} >{\RaggedRight\arraybackslash}p{19.3mm} >{\RaggedRight\arraybackslash}p{21.0mm} >{\RaggedRight\arraybackslash}p{45.1mm} >{\RaggedRight\arraybackslash}p{17.7mm}}
+\toprule
+\textbf{Issue} & \textbf{Item} & \textbf{Release tag /\allowbreak{} revision} & \textbf{Tester} & \textbf{Date and time} & \textbf{Actual result} & \textbf{PASS /\allowbreak{} FAIL} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Issue} & \textbf{Item} & \textbf{Release tag /\allowbreak{} revision} & \textbf{Tester} & \textbf{Date and time} & \textbf{Actual result} & \textbf{PASS /\allowbreak{} FAIL} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{7}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+-- & -- & -- & -- & -- & -- & -- \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Acceptance decision (made by the UAT team)}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{[x]} Accepted
+\item [ ] Accepted with minor limitations: \_\_\_\_\_\_\_\_\_\_
+\item [ ] Not accepted: \_\_\_\_\_\_\_\_\_\_
+\end{itemize}
+Tester 1 (name, student ID): Nakagamon Saengdara, 67070501064 Tester 2 (name, student ID): Onsinee Chotchuangsakulchai, 67070501078 Date: 2026-12-12
+
+\label{app:uat-end}

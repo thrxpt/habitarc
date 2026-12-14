@@ -1,0 +1,116 @@
+\section{Part B: Engineering Process and Team Evidence}\label{sec:part-b}
+
+\subsection{Three-Sprint Engineering Workflow}
+
+Habitarc maintained one continuous contract-before-implementation workflow across Sprints 1--3:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Requirements and Contracts Before Code:} Whole-product baseline contracts, SRS, SDS, glossary, and STS pairs (\code{F01}--\code{F12}) were committed at \code{07f143a} / \code{03f2d40} (14 November 2026) and tracked in parent specification \href{https://github.com/thrxpt/habitarc/issues/3}{\#3} with 19 native sub-issues (\code{\#4}--\code{\#22}) and 27 blocking dependencies.
+  \item \textbf{Bounded Branches and Required CI Gate:} Each feature, fix, or verification slice used a bounded branch targeting sprint staging (\code{sprint-1}, \code{sprint-2}, \code{sprint-3}) or a release branch into \code{main}. GitHub branch protection enforces \code{CI / Validate} (\code{vp check}, \code{vp run typecheck}, \code{vp exec drizzle-kit check}, deploy/smoke checks, Vitest + PostgreSQL, Playwright Chromium, production build, and Docker image verification). Lab 5 deliberate-failure PR \href{https://github.com/thrxpt/habitarc/pull/25}{\#25} (\href{https://github.com/thrxpt/habitarc/actions/runs/43592070147}{run 43592070147}, \code{7dd4fc5}) proved failing required checks set \code{mergeStateStatus=BLOCKED}.
+  \item \textbf{Substantive Teammate Review and Protected Deployment:} PR authors and reviewers are distinct GitHub accounts (\code{thrxpt} and \code{chanya06}) across 31 of 33 merged PRs through \code{v1.0.0} (PR \code{\#58}; 27 approved by \code{chanya06}, 4 by \code{thrxpt}), covering every feature, fix, verification, and \code{v1.0.0} release PR (two administrative merges by \code{thrxpt} --- \code{\#54} promoting already-reviewed \code{\#53} whose deploy \code{46269832965} \code{chanya06} approved, and \code{\#57} archiving the Deliverable 2 PDF --- had no separate PR review). Production deployments dispatch manually from \code{main} via \code{Deploy demo} with environment rule \code{prevent\_self\_review: true} and \code{can\_admins\_bypass: false}, requiring independent teammate approval before OIDC authentication to GCP.
+\end{enumerate}
+
+\subsection{Concise Release and History Table}
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{21mm} >{\RaggedRight\arraybackslash}p{26mm} >{\RaggedRight\arraybackslash}p{28mm} >{\RaggedRight\arraybackslash}p{91mm}@{}}
+\toprule
+\textbf{Date (UTC)} & \textbf{Tag / Commit} & \textbf{PR / Channel} & \textbf{Milestone Summary and Verified Outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Date (UTC)} & \textbf{Tag / Commit} & \textbf{PR / Channel} & \textbf{Milestone Summary and Verified Outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+2026-11-14 & \code{89fa4b8} (\code{03f2d40}) & PR \href{https://github.com/thrxpt/habitarc/pull/23}{\#23} (\code{sprint-1}) & Accepted whole-product SRS, System SDS, three-sprint plan, and F01--F12 contracts before feature implementation. \\
+\addlinespace[2pt]
+2026-11-15 & \code{9be6a80} & PR \href{https://github.com/thrxpt/habitarc/pull/32}{\#32} (\code{main}) & Deliverable 1 local Sprint 1 release (\code{F01}--\code{F04}): 92 Vitest + 4 Chromium PASS (run \code{43735599569}). \\
+\addlinespace[2pt]
+2026-11-22 & \code{v0.1.0} (\code{b77dcc4}) & PR \href{https://github.com/thrxpt/habitarc/pull/43}{\#43} (\code{main}) & Lab 5 Student Cloud Portal delivery on \code{sd31d6c61-00004-nuk}; initial Lab 6 UAT baseline (\code{F01}--\code{F05}). \\
+\addlinespace[2pt]
+2026-11-28 & \code{8aa8dab} & PR \href{https://github.com/thrxpt/habitarc/pull/50}{\#50} (\code{main}) & Lab 6 UAT \code{\#44} field-marker fix deployed to \code{sd31d6c61-00008-dil}; BunnyFit retest PASS (\code{EV-RT44-1}--\code{3}). \\
+\addlinespace[2pt]
+2026-11-29 & \code{50372b1} & PR \href{https://github.com/thrxpt/habitarc/pull/51}{\#51} (\code{main}) & Lab 7 \code{M01}/\code{\#45} inline Habit setup deployed to \code{sd31d6c61-00010-jik}; BunnyFit retest PASS (\code{EV-RT45-1}--\code{6}). \\
+\addlinespace[2pt]
+2026-11-29 & \code{d43f09b} & PR \href{https://github.com/thrxpt/habitarc/pull/52}{\#52} (\code{main}) & Sprint 2 (\code{F06}--\code{F10}) integrated on \code{main} (134 Vitest, 10 Chromium on PR; 1 disclosed reload flake on push). \\
+\addlinespace[2pt]
+2026-11-29 & \code{v0.2.0-rc.1} (\code{e825bbc}) & PR \href{https://github.com/thrxpt/habitarc/pull/54}{\#54} (\code{main}) & Deliverable 2 integrated candidate (Sprint 2 + \code{F11}) deployed to \code{sd31d6c61-00012-dex} (140 Vitest, 12 Chromium). \\
+\addlinespace[2pt]
+2026-12-10 & \code{e03a737} / \code{8e7d4c7} & PRs \href{https://github.com/thrxpt/habitarc/pull/55}{\#55}--\href{https://github.com/thrxpt/habitarc/pull/56}{\#56} (\code{sprint-3}) & Integrated F12 quality verification (\code{\#18}, \code{f9cb84b}) and isolated PostgreSQL 16 recovery drill (\code{\#19}, \code{cf57e63}). \\
+\addlinespace[2pt]
+2026-12-11 & \code{v1.0.0} (\code{dbc97d7}) & PR \href{https://github.com/thrxpt/habitarc/pull/58}{\#58} (\code{main}) & Immutable final release; CI \code{48779431134} \& Deploy \code{48829592525} PASS on \code{sd31d6c61-00014-niq}; BunnyFit UAT Accepted (12 Dec). \\
+\end{longtable}
+}
+
+\subsection{Two Selected Issue / PR Chains from Different Sprints}
+
+\subsubsection*{Chain 1 (Sprint 2): Issue \href{https://github.com/thrxpt/habitarc/issues/15}{\#15} / PR \href{https://github.com/thrxpt/habitarc/pull/39}{\#39} --- Configure and Display In-App Reminders (\code{F10})}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Branch, Roles, and Timeline:} \code{feat/\allowbreak{}in-app-reminders} $\rightarrow$ \code{sprint-2}; authored by Chanya Poolketkij (\code{chanya06}), reviewed by Theeraphat Jaingam (\code{thrxpt}). Opened 2026-11-21T08:29:31Z; merged into \code{sprint-2} as \code{c6aadbdf61855f98\allowbreak{}0d02ea7615bea9a0\allowbreak{}f15a36ba} at 2026-11-21T16:34:41Z; promoted to \code{main} in PR \code{\#52}, PR \code{\#54}, and \code{v1.0.0} PR \code{\#58}.
+  \item \textbf{Substantive Review Round 1 (\code{CHANGES\_\allowbreak{}REQUESTED}, 2026-11-21T11:35:23Z):} Reviewer reproduced and flagged four concrete findings on initial commits \code{3db13ad} / \code{731aa92}: (1) \emph{P2 DST jump} in \code{src/\allowbreak{}server/\allowbreak{}tracking.\allowbreak{}ts} where a \code{02:30} Reminder during spring-forward shifted to \code{03:30} instead of firing at the \code{03:00} transition; (2) \emph{P2 Retry disable} in \code{src/\allowbreak{}components/\allowbreak{}habit-\allowbreak{}reminder-\allowbreak{}form.\allowbreak{}tsx} where a workspace refresh after a dropped response hid \textbf{Retry disable}; (3) \emph{P3 Live region mount timing} in \code{today-\allowbreak{}panel.\allowbreak{}tsx}; and (4) \emph{P3 Missing browser clock-advance E2E} required by \code{STS-F10-1}.
+  \item \textbf{Resolution and Round 2 (\code{CHANGES\_\allowbreak{}REQUESTED}, 15:25:57Z $\rightarrow$ \code{APPROVED}, 16:31:30Z):} Commit \code{055840a} fixed DST transitions via \code{getTimeZoneTransition}, preserved \code{Retry disable}, added the Playwright \code{AC-F10-1} clock-advance test, and kept \code{<output>} mounted using \code{empty:\allowbreak{}hidden}. Reviewer caught in Chromium's accessibility tree that \code{empty:\allowbreak{}hidden} sets \code{display: none} and strips the live region while empty; commit \code{e616b7f} switched to \code{not-empty:*} styling so the live region stayed exposed before text changes, verified in Chromium prior to approval.
+\end{itemize}
+
+\subsubsection*{Chain 2 (Sprint 3): Issue \href{https://github.com/thrxpt/habitarc/issues/18}{\#18} / PR \href{https://github.com/thrxpt/habitarc/pull/55}{\#55} --- Integrated Quality, Access, and Load Verification (\code{F12})}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Branch, Roles, and Timeline:} \code{test/\allowbreak{}integrated-\allowbreak{}quality-\allowbreak{}verification} $\rightarrow$ \code{sprint-3}; authored by Theeraphat Jaingam (\code{thrxpt}), reviewed by Chanya Poolketkij (\code{chanya06}). Opened 2026-12-09T18:49:14Z; merged into \code{sprint-3} as \code{e03a737310505d4f\allowbreak{}f0a8df7984cd1325\allowbreak{}96ff0c48} at 2026-12-10T10:19:47Z; released on \code{main} in PR \code{\#58} (\code{v1.0.0}).
+  \item \textbf{Substantive Review (\code{CHANGES\_\allowbreak{}REQUESTED}, 2026-12-10T08:49:18Z):} On \code{1c4047b}--\code{ce3aa40}, reviewer requested three blocking fixes: (1) align \code{f12-final-\allowbreak{}quality-\allowbreak{}and-\allowbreak{}assessed-\allowbreak{}handoff.\allowbreak{}md} with actual execution (e.g., browser tests exercising sequential \code{Tab} traversal + \code{.fill()}); (2) close gaps where \code{verifyProduction\allowbreak{}AccessMatrix} omitted 7 Participant operations, \code{sec-fetch-site: cross-site}, and 429 throttling on compiled \code{dist/\allowbreak{}server/\allowbreak{}server.\allowbreak{}js}; and (3) replace in-loop \code{new RegExp(...)} in \code{scripts/\allowbreak{}server-\allowbreak{}fn-\allowbreak{}client.\allowbreak{}ts} with top-level regex literals per \code{AGENTS.md}.
+  \item \textbf{Fixes and Hydration Hardening (\code{APPROVED}, 2026-12-10T10:05:19Z):} Commits \code{81bf127}, \code{0f9bc2e}, \code{f9cb84b}, and \code{ff360ef} expanded the production matrix to 53 checks across all 18 server functions, moved regexes to top-level constants, and disabled \textbf{Sign out} until client hydration (\code{useHydrated}) with an SSR test in \code{tests/\allowbreak{}account-\allowbreak{}screen.\allowbreak{}test.\allowbreak{}tsx}, eliminating the post-reload timeout seen earlier on Deliverable 2. Re-verified across 17 Vitest files (146 tests), 13 Playwright E2E, and 52,141 warm load requests before approval.
+\end{itemize}
+
+\subsection{Genuine TDD Red / Green Evidence}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Sample 1 --- F02 UTC Calendar Cursor Validation (\code{f3841fd} Red $\rightarrow$ \code{87ad604} Green, 15 Nov 2026):} Addressing PR \code{\#26}'s P3 review finding that JavaScript normalized \code{2026-02-30} into March until PostgreSQL returned HTTP 503, the failing boundary test in \code{tests/templates.unit.test.ts} was committed first at \code{f3841fd} and captured in \code{tdd-red.log}; the component-validation fix was committed at \code{87ad604} and captured in \code{tdd-green.log}.
+  \item \textbf{Sample 2 --- Lab 6 Defect \code{\#44} Required Field Guidance (\code{7ff6008} Red $\rightarrow$ \code{9a2c42c} Green, 27 Nov 2026):} Following BunnyFit's Lab 6 finding, \code{7ff6008} (00:59:40 +07) added the reproducing component test \emph{``Program Manager sees required and optional Activity Template fields before submitting''} to \code{tests/\allowbreak{}workspace-\allowbreak{}templates.\allowbreak{}test.\allowbreak{}tsx} before \code{9a2c42c} (01:00:43 +07) added the guidance in \code{src/\allowbreak{}components/\allowbreak{}template-\allowbreak{}create-\allowbreak{}form.\allowbreak{}tsx} and merged via PR \code{\#46} / PR \code{\#48}. (Note: raw terminal failure output for \code{7ff6008} and earlier Sprint 1/2 feature red logs were not archived; only genuine preserved logs and git chronology are cited.)
+\end{itemize}
+
+\begin{lstlisting}[caption={Retained TDD red/green execution excerpts from Deliverable 1 (\code{f3841fd} $\rightarrow$ \code{87ad604})}]
+# Red run (commit f3841fd, tdd-red.log):
+FAIL  tests/templates.unit.test.ts > template cursors reject normalized impossible UTC dates while preserving valid microseconds
+AssertionError: expected true to be false // Object.is equality
+  - Expected: false   + Received: true
+Test Files  1 failed (1) | Tests  1 failed | 3 passed (4) | Duration 137ms
+
+# Green run (commit 87ad604, tdd-green.log):
+PASS  tests/templates.unit.test.ts > template cursors reject normalized impossible UTC dates while preserving valid microseconds 0ms
+Test Files  1 passed (1) | Tests  4 passed (4) | Duration 150ms
+\end{lstlisting}
+
+\subsection{Student Contributions and AI-Use Declaration}
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{42mm} >{\RaggedRight\arraybackslash}p{66mm} >{\RaggedRight\arraybackslash}p{60mm}@{}}
+\toprule
+\textbf{Student} & \textbf{Observed Product \& Review Responsibilities} & \textbf{Verifiable GitHub \& UAT Evidence} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Student} & \textbf{Observed Product \& Review Responsibilities} & \textbf{Verifiable GitHub \& UAT Evidence} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\textbf{67070501063}\newline Theeraphat Jaingam\newline (\code{thrxpt}) & Authored baseline plan (\code{\#23}), \code{F01} auth/provisioning, \code{F03} Habits, \code{F05} Portal delivery (\code{\#30}, \code{\#40}--\code{\#43}), \code{F06} history, \code{F07} goal revisions, \code{F08} template maintenance, \code{F09} streaks, \code{F11} reports, \code{M01}/\code{\#45} inline setup, \code{F12} quality \& recovery suites (\code{\#55}--\code{\#56}), and releases (\code{\#32}, \code{\#50}, \code{\#52}, \code{\#54}, \code{\#58}); reviewed \code{F02}, \code{F04}, \code{F08} Habit archive, and \code{F10} Reminders. & 29 merged PRs through \code{v1.0.0} (\code{\#1},\code{\#2},\code{\#23},\code{\#24},\code{\#27},\code{\#30}--\code{\#36},\code{\#38},\code{\#40}--\code{\#43},\code{\#46},\code{\#48}--\code{\#58}); 4 PR approvals and 4 \code{CHANGES\_REQUESTED} reviews (\code{\#26},\code{\#28},\code{\#37},\code{\#39}); reciprocal BunnyFit UAT \& release coordination. \\
+\addlinespace[2pt]
+\textbf{67070501058}\newline Chanya Poolketkij\newline (\code{chanya06}) & Authored \code{F02} Activity Templates (\code{\#26}), \code{F04} Activity Entries \& Today (\code{\#28}), \code{F08} Habit archive (\code{\#37}), and \code{F10} In-app Reminders (\code{\#39}) plus hydration fixes (\code{454c6a3}); performed substantive cross-reviews across Sprints 1--3 and gated production Cloud Run deployments (\code{demo} environment approver). & 4 merged feature PRs through \code{v1.0.0} (\code{\#26}, \code{\#28}, \code{\#37}, \code{\#39}); 27 PR approvals and 11 \code{CHANGES\_REQUESTED} reviews across Sprints 1--3 (including \code{\#35}, \code{\#53}, \code{\#55}, \code{\#56}, \code{\#58}); independent \code{Deploy demo} approvals (\code{46269832965}, \code{48829592525}); reciprocal BunnyFit UAT; \code{AC-F05-1} clean local \code{v1.0.0} setup verification (2026-12-14). \\
+\end{longtable}
+}
+
+\begin{calloutbox}{AI-Use Declaration (Referenced from Part D without Duplication)}
+\footnotesize
+AI coding and verification assistants---\textbf{Codex}, \textbf{Antigravity}, and \textbf{T3 Code / Gemini}---assisted under student supervision with planning interviews, SRS/SDS/contract drafting, TypeScript/React/SQL implementation, test authoring, review analysis, live CI/deployment checks, and LaTeX/PDF report assembly. All product behavior, architectural invariants (ADRs 0001--0004), and verification gates were validated by automated Vitest/Playwright/PostgreSQL/Docker execution, substantive GitHub PR reviews between both students, and independent acceptance testing by Team BunnyFit. No AI tool replaced independent partner UAT or fabricated test results; open gates remain disclosed honestly. Both students remain responsible for understanding, explaining, and defending the released design, code, tests, and evidence.
+\end{calloutbox}
+
+\label{sec:part-b-end}

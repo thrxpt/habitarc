@@ -1,0 +1,266 @@
+\section{Part D: Final QA and Product Definition of Done}\label{sec:part-d}
+
+\subsection{Final Build, Automated Regression, and CI Evidence (\code{v1.0.0} / \code{dbc97d7})}
+
+The immutable release commit \code{dbc97d778b8106a8790852871b17600f716fa9d5} (\code{v1.0.0}) passed both \href{https://github.com/thrxpt/habitarc/actions/runs/48779431134}{\code{CI / Validate} run 48779431134} (2026-12-11T12:07:37Z--12:11:38Z) and \href{https://github.com/thrxpt/habitarc/actions/runs/48829592525}{\code{Deploy demo} run 48829592525} (2026-12-11T16:50:57Z--18:14:40Z) with zero skipped or relaxed test assertions across Vitest, Playwright, and Docker image suites. A repository-wide scan across \code{tests/}, \code{e2e/}, \code{release-tests/}, and \code{deploy/tests/} confirmed \code{0} occurrences of \code{.skip}, \code{.only}, \code{.todo}, or \code{.fixme}. (Note: \code{Deploy demo}'s optional post-promotion authenticated smoke check skipped login cleanly because \code{SMOKE\_EMAIL}/\code{SMOKE\_PASSWORD} are not configured in GitHub; authenticated flows were verified instead in \code{test:image}, \code{test:e2e}, and BunnyFit's live UAT.)
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{31mm} >{\RaggedRight\arraybackslash}p{56mm} >{\RaggedRight\arraybackslash}p{21mm} >{\RaggedRight\arraybackslash}p{58mm}@{}}
+\toprule
+\textbf{Check} & \textbf{Command} & \textbf{Count / Result} & \textbf{Observed CI / Local Output (\code{dbc97d7})} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Check} & \textbf{Command} & \textbf{Count / Result} & \textbf{Observed CI / Local Output (\code{dbc97d7})} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Format, lint, type-aware & \code{vp check} & \badgepass & \code{0} warnings, lint errors, or type errors across \code{96} files (3.3s in CI \code{48779431134}). \\
+\addlinespace[2pt]
+TypeScript project & \code{vp run typecheck} & \badgepass & \code{tsc --noEmit} exited \code{0}. \\
+\addlinespace[2pt]
+Migration journal & \code{vp exec drizzle-kit check} & \badgepass & Migrations \code{0000\_auth}--\code{0006\_habit-reminder-time} match \code{src/server/schema.ts}. \\
+\addlinespace[2pt]
+Deploy \& smoke unit suite & \code{bash -n deploy/*.sh \&\& bash deploy/tests/test-release.sh \&\& python3 -m unittest discover -s deploy/tests -p 'test\_smoke.py'} & \badgepass\ (10 / 10) & Portal contract checks passed; \code{10} Python smoke unit tests passed in \code{0.590s} (0 failed, 0 skipped; mock path prints \code{SKIP login} when optional smoke credentials unset). \\
+\addlinespace[2pt]
+Unit, UI, integration & \code{TEST\_DATABASE\_URL=... vp test --run --passWithNoTests=false} & \badgepass\ (150 / 150) & \code{18} files, \code{150} tests passed, \code{0} failed, \code{0} skipped (\code{38.76s} CI; \code{24.65s} Deploy \code{48829592525}). Covers real PostgreSQL concurrency, access matrix, and recovery-audit tests. \\
+\addlinespace[2pt]
+Chromium E2E \& a11y & \code{TEST\_DATABASE\_URL=... vp run test:e2e} & \badgepass\ (13 / 13) & \code{13} Playwright tests passed (\code{1.6m} CI; \code{1.2m} Deploy), including \code{@axe-core/playwright} WCAG 2.2 AA (\code{0} critical/serious), \code{360x800}/\code{1280x800}, and \code{200\%} zoom. \\
+\addlinespace[2pt]
+App build \& Docker image & \code{vp run build \&\& docker build --build-arg REVISION=\$(git rev-parse HEAD) ... \&\& vp run test:image} & \badgepass\ (1 / 1) & Vite+ client (\code{1.23s}/\code{719ms}) and server (\code{570ms}/\code{392ms}) built; \code{release-tests/image.test.ts} passed (\code{1} file, \code{1} test, \code{10.38s} CI / \code{6.70s} Deploy) proving migration, provisioning, and container-restart session persistence. \\
+\end{longtable}
+}
+
+\subsubsection*{NFR-05 Load and NFR-06 Local Recovery Drill Results (Zero App/Schema/Deploy Diff to \code{dbc97d7})}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{NFR-05 Production Load Benchmark (\code{vp run verify:performance} at \code{f9cb84b}):} Executed against compiled \code{dist/server/server.js} and PostgreSQL 17.10 seeded with \code{12} users, \code{10} templates, \code{101} habits, \code{101} goal revisions, and \code{1,000,001} \code{activity\_entry} rows (seeded in \code{7,692 ms}). Cold first-use latencies measured separately before warmup: server ready \code{455.72 ms}, anonymous \code{GET /} \code{349.3 ms}, sign-in \code{64.06 ms}, auth \code{GET /} \code{23.34 ms}, first \code{getTrackingWorkspace} \code{7.18 ms}, \code{getHistory} \code{13.85 ms}, 30d \code{getReport} \code{7.98 ms}, \code{createEntry} \code{6.58 ms}. Over the \code{300 s} warm window (\code{10} concurrent authenticated Participants, \code{50 ms} think time): \code{52,141} requests, \code{0} unexpected errors; aggregate warm reads (\code{36,139}) p95 \textbf{15.16 ms} (max \code{43.39 ms}); aggregate warm writes (\code{16,002}) p95 \textbf{12.18 ms} (max \code{29.71 ms}) --- both well under the \code{$\le$ 1,000 ms} target.
+\end{itemize}
+
+{
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{longtable}{@{}l l r r r r r r@{}}
+\toprule
+\textbf{Operation} & \textbf{Kind} & \textbf{Count} & \textbf{Min (ms)} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} & \textbf{Max (ms)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Operation} & \textbf{Kind} & \textbf{Count} & \textbf{Min (ms)} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} & \textbf{Max (ms)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{8}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{listTemplates} & Read & 5,161 & 0.94 & 2.20 & 6.96 & 11.76 & 28.35 \\
+\code{listHabits} & Read & 5,164 & 2.47 & 5.59 & 10.99 & 14.15 & 43.26 \\
+\code{getToday} & Read & 5,164 & 2.71 & 5.98 & 12.25 & 15.97 & 43.39 \\
+\code{getTrackingWorkspace} & Read & 5,166 & 3.25 & 7.10 & 14.07 & 19.58 & 34.26 \\
+\code{getHistory} & Read & 5,161 & 7.21 & 12.12 & 20.39 & 25.22 & 36.15 \\
+\code{getReport\_7d} & Read & 5,161 & 4.75 & 8.22 & 14.34 & 18.26 & 28.35 \\
+\code{getReport\_30d} & Read & 5,162 & 4.73 & 7.99 & 13.41 & 16.88 & 23.50 \\
+\code{createEntry} & Write & 5,165 & 2.71 & 5.94 & 11.81 & 15.43 & 27.91 \\
+\code{updateEntry} & Write & 5,164 & 2.92 & 6.80 & 13.29 & 17.28 & 29.71 \\
+\code{deleteEntry} & Write & 5,163 & 2.70 & 6.09 & 11.61 & 15.35 & 28.15 \\
+\code{setReminder} & Write & 510 & 2.38 & 3.96 & 9.88 & 13.29 & 17.15 \\
+\end{longtable}
+}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{NFR-06 Local Isolated Recovery Drill (\code{vp run verify:recovery --audit-gcloud} at \code{cf57e63}):} Using isolated loopback \code{postgres:16-alpine} source and target containers (schema \code{0000}--\code{0006} unchanged to \code{dbc97d7}), captured custom-format \code{pg\_dump} (\code{31,454} B in \code{101 ms}, \code{0 h} RPO), proved failed restore on a truncated 64-byte archive (\code{38 ms}, exit \code{1}) and clean target retry, completed intact \code{pg\_restore} in \code{146 ms}, and finished full raw-restore invariant checks (all 7 migrations, \code{btree\_gist}, triggers, exclusion constraint), idempotent \code{migrate()}, compiled \code{dist/server/server.js} verification (exact seeded entry IDs/amounts, Goal Revisions, Reminders, Streaks, reports, \code{mutation\_receipt} replay, access checks, post-restore write \code{+15 -> 75}), and untouched source DB verification in \textbf{12.41 s} (\code{12,406 ms $\le$ 60 min}).
+  \item \textbf{Read-Only Cloud SQL Audit (\code{sd31d6c61-pg}, updated 2026-12-14):} Instance \code{cpe-se-course-2026:\allowbreak{}asia-southeast1:\allowbreak{}sd31d6c61-pg} (\code{POSTGRES\_16\_15}, \code{db-f1-micro}, \code{ZONAL asia-southeast1-c}, 10 GB \code{PD\_SSD}, 03:00 UTC automated backups, 7 retained backups, 7-day transaction logs) ran during deploy (2026-12-11T16:07Z--20:02Z) and BunnyFit UAT (2026-12-12T13:28Z--17:01Z), is intentionally paused (\code{NEVER}) by the team when idle to save course cost, and was verified \code{RUNNABLE} (\code{activationPolicy:\allowbreak{} ALWAYS}, latest \code{UPDATE} \code{bebe051c-\allowbreak{}229d-\allowbreak{}475b-\allowbreak{}87cf-\allowbreak{}4a5c00000031}) on 2026-12-14 05:05 +07 with \code{deploy/\allowbreak{}smoke\_test.py} and live HTTPS \code{200}/\code{401}/\code{403}/\code{404} checks passing. However, newest recorded \code{BACKUP\_VOLUME} remains \code{abcda48c-\allowbreak{}933d-\allowbreak{}4ac9-\allowbreak{}981d-\allowbreak{}73e600000031} (2026-12-04T04:43:26Z) until an active window crosses 03:00 UTC, and student IAM still receives \code{403} on \code{gcloud sql backups list}; therefore \code{--require-cloud-sql-ready} remains \code{BLOCKED} for live Cloud SQL restore. This \code{403} reflects intentional TA-managed Student Cloud Portal least-privilege boundaries rather than team misconfiguration: student CLI (\code{treeraphat234@gmail.com}) can only describe instances and list operations, \code{sd31d6c61-deployer} is scoped via WIF to Artifact Registry push, \code{sd31d6c61-migrate}, and Cloud Run deploy, and \code{sd31d6c61-runner} is scoped to runtime DB/secret access (and \code{NFR-06} forbids overwriting \code{sd31d6c61-pg}), so students cannot list backups or create an isolated Cloud SQL restore instance without TA assistance.
+\end{itemize}
+
+\subsection{Selected Actual Automated Test Excerpts}
+
+Both excerpts below are extracted verbatim from the assessed \code{v1.0.0} (\code{dbc97d7}) test suite, which executes against live PostgreSQL 17 and the real HTTP application in CI \code{48779431134} (\code{150/150} passed).
+
+\subsubsection*{Excerpt 1: Cross-Feature Domain Rules --- Reports, Corrections, Streaks, and Isolation}
+\textbf{Source:} \code{tests/entries.integration.test.ts} (lines 1124--1184, test \emph{``AC-F11-1/3: an owned report reflects persisted corrections and keeps measurements per Habit''}). Setup creates a \code{minutes} study template and \code{counts} template, creates two Habits for Participant A, and records entries across 2026-11-09..16 (\code{170} min across 5 scheduled days with 3 completions = \code{60\%}; plus \code{900} counts on the count Habit), then moves the 2026-11-12 \code{45}-min entry to 2026-11-16 and verifies recalculated totals (\code{125} min, \code{2/5 = 40\%}), History alignment, Streak parity, and \code{404}/\code{403}/\code{400} rejection.
+
+\lstinputlisting[language=Java]{generated/excerpt-domain.txt}
+
+\subsubsection*{Excerpt 2: Backend Role \& Ownership Access Restriction over Real HTTP}
+\textbf{Source:} \code{tests/access-matrix.integration.test.ts} (lines 363--444, helper \code{verifyWrongRoleAccess} called inside \emph{``access matrix enforces role, ownership, origin, session revocation, and throttling across server functions and SSR routes''}). Setup spawns the real TanStack Start server against an isolated PostgreSQL database, signs in Participants A/B and Program Manager M via \code{/api/auth/sign-in/email}, and runs \code{invokeServerFn} across all 18 exported server functions plus SSR HTML routes.
+
+\lstinputlisting[language=Java]{generated/excerpt-access.txt}
+
+\subsection{Independent Acceptance (UAT) and Re-Test Summary}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Lab 6 Sprint 1 UAT \& Retests (Historical):} BunnyFit accepted \code{F01}--\code{F05} across \code{v0.1.0} (\code{b77dcc4}, \code{00004-nuk}) and retested \code{\#44} (required field markers, \code{EV-RT44-1}--\code{3}) on \code{8aa8dab} (\code{sd31d6c61-00008-dil}, 2026-11-29).
+  \item \textbf{Lab 7 Maintenance Retest (Historical):} BunnyFit retested \code{M01}/\code{\#45} (inline \textbf{Start your Habit}) on \code{50372b1} (\code{sd31d6c61-00010-jik}, 2026-11-29, \code{EV-RT45-1}--\code{6}, PASS).
+  \item \textbf{Final \code{v1.0.0} Independent Acceptance (Current Assessed Release):} On 2026-12-12 (20:43--22:50 Asia/Bangkok), Team BunnyFit --- \textbf{Onsinee Chotchuangsakulchai} (\code{67070501078}, items 1--6) and \textbf{Nakagamon Saengdara} (\code{67070501064}, items 7--10) --- executed \code{uat-quick-test.md} directly against live Cloud Run \code{https://sd31d6c61-4d7hbszvwq-as.a.run.app} (\code{v1.0.0}, \code{dbc97d7}, revision \code{sd31d6c61-00014-niq}) using synthetic prefix \code{UAT-F1}. All \textbf{10 / 10} items passed with \textbf{0 defects}, and BunnyFit signed \textbf{Accepted}. Full item-by-item details appear in Appendix E (p.~\pageref{app:uat}).
+\end{itemize}
+
+\subsection{Defect Status, Known Limitations, and Technical Debt Registers}
+
+Incomplete or externally blocked verification is tracked separately in Table~2 below rather than relabeled as technical debt.
+
+\subsubsection*{Table 1: Defect \& Enhancement Resolution Register (Zero Open Defects on \code{v1.0.0})}
+{
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{16mm} >{\RaggedRight\arraybackslash}p{16mm} >{\RaggedRight\arraybackslash}p{56mm} >{\RaggedRight\arraybackslash}p{42mm} >{\RaggedRight\arraybackslash}p{34mm}@{}}
+\toprule
+\textbf{Issue / ID} & \textbf{Severity} & \textbf{Affected Behavior} & \textbf{Fix / Release} & \textbf{Re-test \& Status} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Issue / ID} & \textbf{Severity} & \textbf{Affected Behavior} & \textbf{Fix / Release} & \textbf{Re-test \& Status} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\href{https://github.com/thrxpt/habitarc/issues/44}{\#44} & Minor (UAT) & Activity Template \& Habit forms lacked pre-submit required/optional field indicators. & PRs \code{\#46}/\code{\#49}/\code{\#50} (\code{8aa8dab}); carried into \code{v1.0.0}. & Closed PASS: BunnyFit \code{EV-RT44} \& \code{v1.0.0} item 2 (\code{EV-UAT-02a}). \\
+\addlinespace[2pt]
+\href{https://github.com/thrxpt/habitarc/issues/45}{\#45} (\code{M01}) & Enhancement & \textbf{Start your Habit} appeared below template list instead of adjacent to selected card. & PR \code{\#51} (\code{50372b1}); carried into \code{v1.0.0}. & Closed PASS: BunnyFit \code{EV-RT45} \& \code{v1.0.0} item 2 (\code{EV-UAT-02d}). \\
+\addlinespace[2pt]
+D2 Reload Timeout & Minor (CI test) & Intermittent Playwright click on \textbf{Sign out} before React hydration completed after \code{reload()}. & PR \code{\#55} (\code{f9cb84b}): \code{useHydrated()} guard + SSR test; in \code{v1.0.0}. & Closed PASS: CI \code{48779431134} \& Deploy \code{48829592525} (13/13 E2E). \\
+\addlinespace[2pt]
+Final UAT & None (0) & 0 defects reported across BunnyFit items 1--10 on \code{v1.0.0} (\code{sd31d6c61-00014-niq}). & N/A & Accepted 2026-12-12 (3 non-defect UI notes in Table~3). \\
+\end{longtable}
+}
+
+\clearpage
+\subsubsection*{Table 2: Known Limitations and Unresolved Operational / Verification Gates}
+{
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{22mm} >{\RaggedRight\arraybackslash}p{58mm} >{\RaggedRight\arraybackslash}p{42mm} >{\RaggedRight\arraybackslash}p{44mm}@{}}
+\toprule
+\textbf{Area / Req.} & \textbf{Limitation / Unresolved Blocker} & \textbf{Observed Impact} & \textbf{Next Action} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Area / Req.} & \textbf{Limitation / Unresolved Blocker} & \textbf{Observed Impact} & \textbf{Next Action} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Cloud SQL Cost Policy \& IAM (\code{NFR-06}) & Team intentionally pauses \code{sd31d6c61-pg} (\code{NEVER}) when idle to save cost and starts it on demand (verified \code{RUNNABLE} 2026-12-14); newest \code{BACKUP\_VOLUME} is \code{2026-12-04}; student IAM gets \code{403} on \code{backups list}. & Works normally when started (\code{200}/\code{401}/\code{403}/\code{404} PASS); fails closed (\code{503}) only while paused to save cost; live Cloud SQL restore cannot run from student IAM. & Start \code{sd31d6c61-pg} for instructor grading windows (or keep on past 10:00 +07 / 03:00 UTC for fresh \code{BACKUP\_VOLUME}); coordinate TA IAM if live Cloud SQL restore is required. \\
+\addlinespace[2pt]
+CI Live Auth Smoke & Optional \code{SMOKE\_EMAIL}/\code{SMOKE\_PASSWORD} unset in \code{demo} environment. & Deploy job skips authenticated live smoke check after public \code{/} \& \code{get-session} checks pass. & Optionally configure non-privileged synthetic Participant secret in \code{demo} env. \\
+\end{longtable}
+}
+
+\begin{calloutbox}{Why \code{NFR-06} Is Marked \code{BLOCKED (IAM)} / \code{INCOMPLETE (IAM BLOCKED)}}
+\scriptsize
+\begin{itemize}[leftmargin=1.4em,itemsep=1.5pt]
+  \item \textbf{Least-Privilege Portal IAM by Course Design (Not Misconfiguration):} In \code{cpe-se-course-2026}, student CLI identity \code{treeraphat234@\allowbreak{}gmail.com} can run \code{gcloud sql instances describe} and \code{operations list} but receives \code{HTTP 403} on \code{backups list} and \code{databases list}; \code{sd31d6c61-deployer} (OIDC) is scoped strictly to Artifact Registry push, \code{sd31d6c61-migrate}, and Cloud Run deploy; and \code{sd31d6c61-runner} is scoped strictly to runtime DB/secret bindings (and must never overwrite \code{sd31d6c61-pg}). Consequently, listing Cloud SQL backups or provisioning a separate isolated Cloud SQL restore instance requires TA/Portal privileges.
+  \item \textbf{Cost-Saving Idle Pause vs.\ 03:00 UTC Backup Window:} Automated daily backups (\code{03:00 UTC}, 7 retained, 7-day transaction logs) are configured on \code{sd31d6c61-pg}, yet pausing the instance (\code{NEVER}) when idle to conserve course compute cost leaves the newest recorded \code{BACKUP\_VOLUME} at \code{2026-12-04T04:43:26Z} ($> 24\text{ h}$) until an active window spans \code{03:00 UTC}.
+  \item \textbf{Honest SRS Change Control Discipline:} Rather than claiming \code{PASS} on \code{NFR-06} without live Cloud SQL backup-list and isolated restore evidence ($\le 24\text{ h}$ RPO and $\le 60\text{ min}$ restore), the report marks \code{NFR-06} as \code{BLOCKED (IAM)} on product/DoD summaries (\code{F12}, DoD \emph{Deployment \& Recovery}) and \code{INCOMPLETE (IAM BLOCKED)} on formal traceability/verification ledgers (\code{NFR-06}, \code{FR-12}, \code{AC-F12-2}) while delivering complete schema-identical (\code{0000}--\code{0006}) recovery proof via the automated \code{12.41 s} isolated \code{postgres:16-alpine} drill on \code{cf57e63} plus verified persistence on live Cloud SQL (\code{00014-niq}).
+\end{itemize}
+\end{calloutbox}
+
+\subsubsection*{Table 3: Technical Debt Register (Implementation Polish Only --- Does Not Replace Missing Features)}
+{
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{36mm} >{\RaggedRight\arraybackslash}p{68mm} >{\RaggedRight\arraybackslash}p{62mm}@{}}
+\toprule
+\textbf{Location / Source} & \textbf{Compromise \& Impact} & \textbf{Sensible Next Action} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Location / Source} & \textbf{Compromise \& Impact} & \textbf{Sensible Next Action} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{scripts/\allowbreak{}verify-\allowbreak{}performance.\allowbreak{}ts} (PR \code{\#55} review) & 1,297-line script combines CLI, seeding, \code{srvx} lifecycle, prod access matrix, and load driver with inline payload literals; higher maintenance effort. & Split into seeding, prod-access, and load modules sharing payload builders with \code{tests/\allowbreak{}access-\allowbreak{}matrix.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts}. \\
+\addlinespace[2pt]
+Link utility classes (PR \code{\#55} review) & \code{inline-flex min-h-6 items-center py-0.5 underline} repeated across 10 TSX files (18 occurrences); multi-file edits on link style tweaks. & Extract a shared link helper/variant in \code{src/components/ui/}. \\
+\addlinespace[2pt]
+\code{scripts/\allowbreak{}verify-\allowbreak{}backup-\allowbreak{}recovery.\allowbreak{}ts} (PR \code{\#56} review) & Top-level catch uses \code{new Error(redactSecrets(...), \{ cause: error \})}; \code{cause} retains raw unredacted error object in logs if inspected deeply. & Omit or sanitize \code{error.cause} before throwing. \\
+\addlinespace[2pt]
+UAT non-defect UI polish (Items 1 \& 7) & Sign-out renders empty email/password fields with red error border (\code{EV-UAT-01c}); native \code{<input type="time">} shows 12h AM/PM while label requests 24h \code{HH:MM}. & Reset client form touched/validation state on sign-out and align Reminder time helper copy with locale input. \\
+\addlinespace[2pt]
+Root \code{README.md} & Still mentions Deliverable 1 framing and ``four Chromium tests'' instead of all 13 E2E + verification scripts. & Update \code{README.md} prose in a post-release documentation polish commit. \\
+\end{longtable}
+}
+
+\subsection{Product Definition of Done Review}
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{36mm} >{\RaggedRight\arraybackslash}p{24mm} >{\RaggedRight\arraybackslash}p{106mm}@{}}
+\toprule
+\textbf{DoD Criterion} & \textbf{Assessment} & \textbf{Observed Evidence on \code{v1.0.0} (\code{dbc97d7})} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{DoD Criterion} & \textbf{Assessment} & \textbf{Observed Evidence on \code{v1.0.0} (\code{dbc97d7})} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Required Product Behavior & \badgecomplete & All \code{F01}--\code{F11} + \code{M01} journeys, business rules, role/ownership boundaries, and error paths function end-to-end. \\
+\addlinespace[2pt]
+Automated Tests & \badgecomplete & \code{150} Vitest, \code{13} Chromium E2E, \code{10} smoke, \code{1} Docker image test pass on \code{dbc97d7} (\code{0} skipped/disabled); load (\code{52,141} reqs) \& local recovery (\code{12.41 s}) pass with zero app/schema/deploy diff. \\
+\addlinespace[2pt]
+Review \& Integration & \badgecomplete & 31 of 33 merged PRs through \code{v1.0.0} (every feature, fix, verification, and \code{v1.0.0} release PR \code{\#58}) cross-reviewed by distinct student accounts (\code{thrxpt}/\code{chanya06}); administrative merges \code{\#54} (promoting reviewed \code{\#53}) and \code{\#57} (Deliverable 2 PDF archive) noted in Part~B. \\
+\addlinespace[2pt]
+Independent Acceptance & \badgecomplete & Team BunnyFit independently tested \code{v1.0.0} on \code{sd31d6c61-00014-niq}: \code{10/10} PASS, \code{0} defects, \code{Accepted} (2026-12-12). \\
+\addlinespace[2pt]
+Deployment \& Recovery & \badgeblockediam & Cloud Run \code{sd31d6c61-00014-niq} deployed cleanly (\code{48829592525}); live \code{sd31d6c61-pg} (\code{RUNNABLE}) passed \code{smoke\_test.py} \& \code{200}/\code{401}/\code{403}/\code{404} checks on 2026-12-14 (paused only when idle to save cost); local recovery drill \code{PASS}; student IAM \code{403} \& \code{2026-12-04} backup age leave live Cloud SQL restore \code{BLOCKED (IAM)}. \\
+\addlinespace[2pt]
+Documents \& Configuration & \badgecomplete & Complete SRS, SDS, contracts, traceability, DoD, and PDF assembled; \code{NFR-03} manual VoiceOver/Chrome check (2026-12-14) \& \code{AC-F05-1} Chanya clean local \code{v1.0.0} setup (2026-12-14) PASS. \\
+\addlinespace[2pt]
+Final Video (\code{Part E}) & \badgecomplete & Unlisted YouTube video \href{https://youtu.be/p8Y04r2ctGM}{\code{Demo Habitarc}} (\url{https://youtu.be/p8Y04r2ctGM}, \code{05:17}, uploaded 2026-12-14) submitted with timestamp index in Part E (p.~\pageref{sec:part-e}). \\
+\end{longtable}
+}
+
+\subsection{Deployment Evidence and Reproducible Setup Summary}
+
+\subsubsection*{Production Deployment, Durable Persistence, and Rollback (\code{sd31d6c61-00014-niq})}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Pipeline \& Image Identity:} \href{https://github.com/thrxpt/habitarc/actions/runs/48829592525}{Deploy demo 48829592525} dispatched from \code{main} at \code{dbc97d7}, re-ran the full \code{Validate} suite and Docker image verification, obtained independent approval from \code{chanya06} under \code{prevent\_\allowbreak{}self\_\allowbreak{}review: true}, authenticated via GitHub OIDC (\code{sd31d6c61-\allowbreak{}deployer@\allowbreak{}cpe-se-course-2026.\allowbreak{}iam.\allowbreak{}gserviceaccount.\allowbreak{}com}), pushed digest \code{sha256:\allowbreak{}e80a5fb0\allowbreak{}091e54ef\allowbreak{}8b3c611e\allowbreak{}c2625688\allowbreak{}c7120ec9\allowbreak{}33694354\allowbreak{}7cc81b87\allowbreak{}021c3e71}, executed migration job \code{sd31d6c61-\allowbreak{}migrate} (\code{0000}--\code{0006}), and promoted revision \code{sd31d6c61-\allowbreak{}00014-niq} to 100\% traffic at \url{https://sd31d6c61-4d7hbszvwq-as.a.run.app}.
+  \item \textbf{Restart / Redeployment Persistence Proof:} Across Portal revisions \code{00004-nuk} $\rightarrow$ \code{00010-jik} $\rightarrow$ \code{00012-dex} $\rightarrow$ \code{00014-niq}, Cloud SQL \code{sd31d6c61-pg} preserved pre-existing accounts and Habits across additive migrations \code{0005}--\code{0006} (seen in BunnyFit's \code{EV-UAT-03f} showing prior \code{Retest44 Valid 01} alongside new \code{UAT-F1} data, and BunnyFit Item 4 hard-reload + fresh incognito retrieval on \code{00014-niq}). Locally, \code{release-tests/image.test.ts} proves session cookies and activity records persist after killing and replacing the production app container.
+  \item \textbf{Schema-Compatible Rollback:} Dispatch \code{Deploy demo} from \code{main} with \code{rollback\_\allowbreak{}revision=\allowbreak{}sd31d6c61-\allowbreak{}00012-\allowbreak{}dex} (zero schema changes between \code{v0.2.0-rc.1} and \code{v1.0.0}).
+\end{itemize}
+
+\subsubsection*{Concise Local Setup, Configuration, Migration, Seed, and Test Commands}
+\textbf{Dependencies:} Node.js (\code{.node-version}: \code{26.13.1}), Vite+ (\code{vp}), Bun (\code{1.4.4}), Docker Compose (PostgreSQL 17 with \code{btree\_gist}), Python 3 (for smoke/PDF scripts), and Playwright Chromium.
+
+\textbf{Configuration (\code{.env.example}, Zero Secrets Committed):} Copy \code{.env.example} to ignored \code{.env.local} (\code{chmod 600 .env.local}). Required variable names: \code{DATABASE\_\allowbreak{}URL} (example \code{postgresql://\allowbreak{}postgres@\allowbreak{}127.0.0.1:55432/\allowbreak{}habitarc}), \code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}URL} (\code{http://\allowbreak{}localhost:3000}), \code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}SECRET} (privately generated random $\ge 32$-char secret --- never printed or committed), and \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL} (example \code{postgresql://\allowbreak{}postgres@\allowbreak{}127.0.0.1:55432/\allowbreak{}habitarc\_\allowbreak{}auth\_\allowbreak{}test} with \code{CREATEDB} privilege).
+
+\begin{lstlisting}[caption={Reproducible checkout, database migration, private seed, validation, and run commands for \code{v1.0.0}}]
+git checkout v1.0.0
+vp install --frozen-lockfile
+cp .env.example .env.local && chmod 600 .env.local   # Add private BETTER_AUTH_SECRET
+docker compose up -d --wait postgres                 # PostgreSQL 17 on 127.0.0.1:55432
+vp run db:migrate                                    # Applies drizzle/0000..0006 + btree_gist
+vp run accounts:local                                # Seeds synthetic accounts to 0600 private JSON
+vp check && vp run typecheck && vp exec drizzle-kit check
+export TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/habitarc_auth_test
+vp test --run --passWithNoTests=false                # 18 files, 150 tests (isolated disposable DBs)
+vp exec playwright install chromium && vp run test:e2e
+vp run build && docker build --build-arg REVISION="$(git rev-parse HEAD)" --tag habitarc:verify .
+vp run test:image                                    # Production container + persistence test
+vp run dev                                           # Local app at http://localhost:3000
+\end{lstlisting}
+
+\textbf{Safe Synthetic Account Handoff:} \code{vp run accounts:local} creates synthetic accounts (\code{one@\allowbreak{}example.\allowbreak{}test}, \code{two@\allowbreak{}example.\allowbreak{}test}, \code{manager@\allowbreak{}example.\allowbreak{}test}, timezone \code{Asia/Bangkok}) with generated random credentials stored outside Git in \code{\textasciitilde/\allowbreak{}.local/\allowbreak{}share/\allowbreak{}habitarc/\allowbreak{}local-\allowbreak{}accounts.\allowbreak{}json} (\code{0600}). Cloud demo synthetic accounts (\code{manager@\allowbreak{}habitarc.\allowbreak{}test}, \code{participant1@\allowbreak{}habitarc.\allowbreak{}test}, \code{participant2@\allowbreak{}habitarc.\allowbreak{}test}) use credentials supplied exclusively through private course handoff; zero passwords, tokens, or secrets appear in Git or this PDF. Contributions and AI-use declaration are detailed in Part~B (pp.~\pageref{sec:part-b}--\pageref{sec:part-b-end}).
+
+\label{sec:part-d-end}

@@ -1,0 +1,65 @@
+\section{Appendix B: Final Feature Inventory}\label{app:features}
+\subsection{Habitarc feature inventory}
+Status: F01--F11 and approved maintenance M01 (\code{\#45}) are implemented, reviewed, released on \code{main} as immutable tag \code{v1.\allowbreak{}0.\allowbreak{}0} (\code{dbc97d778b81\allowbreak{}06a879085287\allowbreak{}1b17600f716f\allowbreak{}a9d5}, PR \code{\#58}), deployed on Cloud Run revision \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq} (\code{Deploy demo} run \code{48829592525}), and independently accepted (\code{10/\allowbreak{}10} PASS, \code{0} defects) by BunnyFit (\code{AC-\allowbreak{}F12-\allowbreak{}3}, \code{2026-\allowbreak{}12-\allowbreak{}12}); \code{NFR-\allowbreak{}03} manual macOS \code{27.\allowbreak{}2.\allowbreak{}1} VoiceOver verification on Google Chrome \code{159.\allowbreak{}0.\allowbreak{}8154.\allowbreak{}59} (\code{AC-\allowbreak{}F12-\allowbreak{}1}, \code{2026-\allowbreak{}12-\allowbreak{}14}), Chanya's independent clean local \code{v1.\allowbreak{}0.\allowbreak{}0} README setup (\code{AC-\allowbreak{}F05-\allowbreak{}1} / \code{NFR-\allowbreak{}07}, \code{2026-\allowbreak{}12-\allowbreak{}14}), and the final unlisted Part E demonstration video \code{Demo Habitarc} (\code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}youtu.\allowbreak{}be/\allowbreak{}p8Y04r2ct\allowbreak{}GM}, \code{05:\allowbreak{}17}) are also completed. The sole remaining externally blocked gate in F12 (\code{AC-\allowbreak{}F12-\allowbreak{}2} / \href{https://github.com/thrxpt/habitarc/issues/19}{\#19}) is live Cloud SQL backup-list/restore (\code{NFR-\allowbreak{}06}: student IAM \code{403} on \code{gcloud sql backups list} and newest \code{BACKUP\_\allowbreak{}VOLUME} \code{2026-\allowbreak{}12-\allowbreak{}04}; \code{sd31d6c61-\allowbreak{}pg} itself operates normally on demand and was verified \code{RUNNABLE} with live HTTPS \code{200}/\code{401}/\code{403}/\code{404} checks on \code{2026-\allowbreak{}12-\allowbreak{}14}, paused only when idle to save cost). See the F12 verification ledger for detailed results.
+
+Read the SRS for requirement definitions, traceability for complete FR/BR/NFR coverage, System-Level SDS for system responsibilities, and three-sprint plan for goals and release gates.
+
+\subsubsection{Features}
+{
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{8.1mm} >{\RaggedRight\arraybackslash}p{29.0mm} >{\RaggedRight\arraybackslash}p{24.2mm} >{\RaggedRight\arraybackslash}p{22.6mm} >{\RaggedRight\arraybackslash}p{9.7mm} >{\RaggedRight\arraybackslash}p{19.3mm} >{\RaggedRight\arraybackslash}p{48.4mm}}
+\toprule
+\textbf{ID} & \textbf{Feature and contract/\allowbreak{}STS} & \textbf{Related requirements} & \textbf{Dependencies} & \textbf{Sprint} & \textbf{Implementation tickets} & \textbf{Status} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Feature and contract/\allowbreak{}STS} & \textbf{Related requirements} & \textbf{Dependencies} & \textbf{Sprint} & \textbf{Implementation tickets} & \textbf{Status} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{7}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+F01 & Accounts and authorization & FR-01--02, BR-01/\allowbreak{}07, NFR-01/\allowbreak{}07 & None & 1 & \href{https://github.com/thrxpt/habitarc/issues/4}{\#4} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (items 1, 3, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F02 & Template creation and selection & FR-03, BR-02/\allowbreak{}12, NFR-01 & F01 & 1 & \href{https://github.com/thrxpt/habitarc/issues/5}{\#5} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (items 2, 3, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F03 & Habit setup & FR-04, BR-01--05/\allowbreak{}07--08/\allowbreak{}11--12 & F01, F02 & 1 & \href{https://github.com/thrxpt/habitarc/issues/6}{\#6} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (item 2 inline \code{\#51}, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F04 & Activity recording and Today & FR-05, BR-01/\allowbreak{}03--09/\allowbreak{}13, NFR-02/\allowbreak{}04 & F03 & 1 & \href{https://github.com/thrxpt/habitarc/issues/7}{\#7} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (items 2, 4, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F05 & Reproducible persistence and delivery & FR-12, NFR-06--08 & Infrastructure starts alongside F01; release needs F01--F04 & 1 & \href{https://github.com/thrxpt/habitarc/issues/8}{\#8}, \href{https://github.com/thrxpt/habitarc/issues/9}{\#9} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); BunnyFit persistence UAT PASS (item 4); local recovery drill PASS (\code{12.\allowbreak{}41 s}); live \code{sd31d6c61-\allowbreak{}pg} verified \code{RUNNABLE} (\code{2026-\allowbreak{}12-\allowbreak{}14}, \code{deploy/\allowbreak{}smoke\_\allowbreak{}test.\allowbreak{}py} \& HTTPS \code{200}/\allowbreak{}\code{401}/\allowbreak{}\code{403}/\allowbreak{}\code{404} PASS; paused only when idle to save cost); \code{AC-\allowbreak{}F05-\allowbreak{}1} Chanya clean local \code{v1.\allowbreak{}0.\allowbreak{}0} README setup PASS (\code{2026-\allowbreak{}12-\allowbreak{}14}); \code{NFR-\allowbreak{}06} live Cloud SQL backup-list/\allowbreak{}restore open (\code{BACKUP\_\allowbreak{}VOLUME} \code{2026-\allowbreak{}12-\allowbreak{}04}, student IAM \code{403}) \\
+\addlinespace[2pt]
+F06 & History and corrections & FR-06, BR-01/\allowbreak{}03--09/\allowbreak{}13, NFR-02 & F04 & 2 & \href{https://github.com/thrxpt/habitarc/issues/10}{\#10} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (items 3, 5, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F07 & Goal and schedule revisions & FR-07, BR-03--05/\allowbreak{}10/\allowbreak{}13 & F03, F06 & 2 & \href{https://github.com/thrxpt/habitarc/issues/11}{\#11} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (item 6, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F08 & Template and Habit lifecycle & FR-08, BR-08/\allowbreak{}11--12 & F02, F03, F07 & 2 & \href{https://github.com/thrxpt/habitarc/issues/12}{\#12}, \href{https://github.com/thrxpt/habitarc/issues/13}{\#13} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (items 8, 10, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F09 & Streaks & FR-09, BR-05/\allowbreak{}09--11/\allowbreak{}14 & F06--F08 & 2 & \href{https://github.com/thrxpt/habitarc/issues/14}{\#14} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (item 5, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F10 & In-app Reminders & FR-10, BR-05/\allowbreak{}07/\allowbreak{}11/\allowbreak{}15 & F04, F07, F08 & 2 & \href{https://github.com/thrxpt/habitarc/issues/15}{\#15} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (item 7, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F11 & Progress summaries & FR-11, BR-09--10/\allowbreak{}13--14/\allowbreak{}16--17, NFR-03--05 & F06--F09 & 3 & \href{https://github.com/thrxpt/habitarc/issues/17}{\#17} & Released on \code{main} (\code{v1.\allowbreak{}0.\allowbreak{}0} /\allowbreak{} \code{dbc97d7}, \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}); CI PASS (\code{48779431134}); BunnyFit final UAT PASS (items 3, 9, \code{2026-\allowbreak{}12-\allowbreak{}12}) \\
+\addlinespace[2pt]
+F12 & Final quality and assessed handoff & FR-12, NFR-01--08 & All required features, independent UAT, and approved maintenance & 3 & \href{https://github.com/thrxpt/habitarc/issues/16}{\#16}, \href{https://github.com/thrxpt/habitarc/issues/18}{\#18}, \href{https://github.com/thrxpt/habitarc/issues/19}{\#19}, \href{https://github.com/thrxpt/habitarc/issues/21}{\#21}, \href{https://github.com/thrxpt/habitarc/issues/22}{\#22} & \code{AC-\allowbreak{}F12-\allowbreak{}1} PASS (automated + macOS VoiceOver/\allowbreak{}Chrome \code{2026-\allowbreak{}12-\allowbreak{}14}), \code{AC-\allowbreak{}F12-\allowbreak{}3} PASS (BunnyFit \code{2026-\allowbreak{}12-\allowbreak{}12}), \code{AC-\allowbreak{}F12-\allowbreak{}4} PASS (Part E video \code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}youtu.\allowbreak{}be/\allowbreak{}p8Y04r2ct\allowbreak{}GM} + Chanya \code{AC-\allowbreak{}F05-\allowbreak{}1} clean local \code{v1.\allowbreak{}0.\allowbreak{}0} setup \code{2026-\allowbreak{}12-\allowbreak{}14}); \code{F12} BLOCKED (IAM) /\allowbreak{} \code{AC-\allowbreak{}F12-\allowbreak{}2} INCOMPLETE (IAM BLOCKED) (\code{NFR-\allowbreak{}06} live Cloud SQL backup-list IAM \code{403}/\allowbreak{}\code{2026-\allowbreak{}12-\allowbreak{}04} backup age) \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+Feature dependencies summarize the accepted contracts. The approved 19 vertical tickets are native sub-issues of \href{https://github.com/thrxpt/habitarc/issues/3}{specification \#3}; their native blocking edges govern the finer-grained execution frontier. In particular, template maintenance and Habit archiving are separate slices, and deployment can begin before the entire tracking journey is ready.
+
+Cross-cutting security, accessibility, responsive behavior, concurrency, and evidence obligations apply as each relevant operation/screen is introduced. F12 measures the final integrated product; it does not defer those responsibilities until Sprint 3. The traceability matrix names establishment and verification sprints for these requirements.
+
+\subsubsection{Separate maintenance obligation}
+\href{https://github.com/thrxpt/habitarc/issues/20}{M01 / ticket \#20} is closed as completed via \href{https://github.com/thrxpt/habitarc/issues/45}{\#45} / PR \#51 (\code{50372b1}, deployed on \code{sd31d6c61-\allowbreak{}00010-\allowbreak{}jik}, independent BunnyFit retest PASS \code{EV-\allowbreak{}RT45-\allowbreak{}1}--\code{EV-\allowbreak{}RT45-\allowbreak{}6}). Per the Lab 7 course announcement recorded in Deliverable 2 PDF (p. 2), external instructor/TA pre-approval was removed while retaining change-request, pre-code contract review, regression, review, and deployment evidence.
+
+\subsubsection{Change and completion tracking}
+Keep IDs stable. Record approved scope or sprint changes with affected requirements, contracts, tests, and releases. Actual evidence belongs in the verification ledger described by the shared Definition of Done; disclose incomplete, failed, and skipped work.
+
+
+\subsection{Approved Maintenance Extension (M01 / Issue \#20 / \#45)}
+Maintenance ticket \code{M01} (\href{https://github.com/thrxpt/habitarc/issues/20}{\#20}) implemented enhancement \href{https://github.com/thrxpt/habitarc/issues/45}{\#45} via reviewed \href{https://github.com/thrxpt/habitarc/pull/51}{PR \#51} (\code{50372b1}, merged 29 November 2026, deployed on \code{sd31d6c61-00010-jik}, promoted into \code{v1.0.0}). Clicking an Activity Template opens \textbf{Start your Habit} inline directly below that template card with accessible disclosure state (\code{aria-expanded}, \code{aria-controls}) and keyboard tab order. BunnyFit independently passed retest \code{EV-RT45-1}--\code{6} on \code{50372b1} and item 2 on \code{v1.0.0} (\code{EV-UAT-02d}).
+\label{app:features-end}
