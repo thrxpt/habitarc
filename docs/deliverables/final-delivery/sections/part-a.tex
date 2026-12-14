@@ -1,0 +1,234 @@
+\section{Part A: Final Working Product}\label{sec:part-a}
+
+Habitarc delivers a complete two-role web application built with TanStack Start, Better Auth, Drizzle ORM, and PostgreSQL across Sprints 1--3, released immutably as \code{v1.0.0} (\code{dbc97d778b8106a8790852871b17600f716fa9d5}, PR \href{https://github.com/thrxpt/habitarc/pull/58}{\#58}) and deployed on Cloud Run revision \code{sd31d6c61-00014-niq}. All baseline domain behaviors (\code{F01}--\code{F11}) plus the approved Lab 6/7 enhancements (\code{\#44}/\code{\#49} required field markers and \code{M01}/\code{\#45}/\code{\#51} inline Habit setup) operate end-to-end on the deployed build and passed independent acceptance testing by Team BunnyFit (\code{10/10} items \code{PASS}, \code{0} defects, \code{Accepted} on 2026-12-12; full record in Appendix E, p.~\pageref{app:uat}).
+
+\subsection{Complete Product Feature Completion Table}
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{@{}>{\bfseries}p{10mm} >{\RaggedRight\arraybackslash}p{35mm} >{\RaggedRight\arraybackslash}p{11mm} >{\RaggedRight\arraybackslash}p{25mm} >{\RaggedRight\arraybackslash}p{82mm}@{}}
+\toprule
+\textbf{ID} & \textbf{Feature} & \textbf{Sprint} & \textbf{Status} & \textbf{Released Evidence on \code{v1.0.0} (\code{dbc97d7})} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Feature} & \textbf{Sprint} & \textbf{Status} & \textbf{Released Evidence on \code{v1.0.0} (\code{dbc97d7})} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+F01 & Accounts and authorization (\code{FR-01}--\code{02}) & 1 & \badgecomplete & Pre-provisioned Participant/Manager sign-in, revocable 7-day DB sessions, login throttling, role/origin enforcement. CI \code{48779431134} PASS; BunnyFit items 1 \& 3 PASS. \\
+\addlinespace[2pt]
+F02 & Template creation and selection (\code{FR-03}) & 1 & \badgecomplete & Manager publishes minutes/counts templates with whole-number bounds; keyset pagination; \code{\#44} field markers. CI PASS; BunnyFit items 2 \& 3 PASS. \\
+\addlinespace[2pt]
+F03 & Habit setup (\code{FR-04}) & 1 & \badgecomplete & Inline \textbf{Start your Habit} under selected card (\code{M01}); Daily Target ($\ge$ min, $\le$ ceiling) and weekday Schedule; one active Habit per template. CI PASS; BunnyFit item 2 PASS. \\
+\addlinespace[2pt]
+F04 & Activity recording and Today (\code{FR-05}) & 1 & \badgecomplete & Multiple deliberate entries accumulate; idempotent retry keys; overachievement \% shown with bar fill capped at 100\%; off-schedule section. CI PASS; BunnyFit items 2 \& 4 PASS. \\
+\addlinespace[2pt]
+F05 & Reproducible persistence and delivery (\code{FR-12}) & 1 & \badgecomplete & Drizzle migrations \code{0000}--\code{0006}, Docker image test, OIDC Cloud Run \code{sd31d6c61-00014-niq}, hard-reload/incognito retrieval. BunnyFit item 4 PASS (live \code{sd31d6c61-pg} verified \code{RUNNABLE} on 2026-12-14; \code{NFR-06} Cloud SQL backup/IAM gate tracked under F12). \\
+\addlinespace[2pt]
+F06 & History and corrections (\code{FR-06}) & 2 & \badgecomplete & Chronological history, 7-day account-date edit/delete window, read-only older rows, date-move ceiling checks, conflict version guards. CI PASS; BunnyFit items 3 \& 5 PASS. \\
+\addlinespace[2pt]
+F07 & Goal and schedule revisions (\code{FR-07}) & 2 & \badgecomplete & Effective-dated Goal Revisions beginning tomorrow in Account Timezone; repeated today edits replace pending; yesterday's rules preserved. CI PASS; BunnyFit item 6 PASS. \\
+\addlinespace[2pt]
+F08 & Template and Habit lifecycle (\code{FR-08}) & 2 & \badgecomplete & Used templates lock unit/bounds while allowing rename/description edit; permanent template \& Habit archive effective tomorrow. CI PASS; BunnyFit items 8 \& 10 PASS. \\
+\addlinespace[2pt]
+F09 & Streaks (\code{FR-09}) & 2 & \badgecomplete & Current and longest scheduled-date Streaks; unscheduled days neutral; unfinished scheduled today neutral until midnight; recalculated on corrections. CI PASS; BunnyFit item 5 PASS. \\
+\addlinespace[2pt]
+F10 & In-app Reminders (\code{FR-10}) & 2 & \badgecomplete & Optional local \code{HH:MM} reminder, DST skipped-time handling, due badge when scheduled + time passed + Daily Target unmet, disable/retry-safe. CI PASS; BunnyFit item 7 PASS. \\
+\addlinespace[2pt]
+F11 & Progress summaries (\code{FR-11}) & 3 & \badgecomplete & Per-Habit 7- and 30-completed-date reports ending yesterday; Today separate; \code{Not scheduled} empty denominator; separate Lifetime Streaks. CI PASS; BunnyFit items 3 \& 9 PASS. \\
+\addlinespace[2pt]
+M01 & Inline Habit setup maintenance (\code{\#20}/\code{\#45}) & 3 & \badgecomplete & Reviewed PR \code{\#51} (\code{50372b1}) promoted to \code{v1.0.0}; inline disclosure + keyboard tab order. Retest \code{EV-RT45-1}--\code{6} \& BunnyFit item 2 (\code{EV-UAT-02d}) PASS. \\
+\addlinespace[2pt]
+F12 & Final quality and assessed handoff (\code{FR-12}, \code{NFR-01}--\code{08}) & 3 & \badgeblockediam & \code{AC-F12-1} (VoiceOver/Chrome), \code{AC-F12-3} UAT (10/10 Accepted), \& \code{AC-F12-4} (Part E video + Chanya \code{AC-F05-1} clean local setup) PASS; local \code{12.41 s} drill \& 52,141-req load PASS. \textbf{Open gate:} live Cloud SQL backup/IAM \code{403} (\code{NFR-06}). \\
+\end{longtable}
+}
+
+\subsection{Final Program Demonstrations on \code{v1.0.0} (\code{sd31d6c61-00014-niq})}
+
+All UI screenshots below were captured independently by Team BunnyFit on 2026-12-12 against the live deployed \code{v1.0.0} release (\code{dbc97d7}, Cloud Run revision \code{sd31d6c61-00014-niq}, synthetic prefix \code{UAT-F1}, Account Timezone \code{Asia/Bangkok}).
+
+\subsubsection*{DEMO-A1: Sign-In Rejection, Role Identity Display, and Sign-Out (\code{F01}, \code{AC-F01-1/3}, UAT Item 1)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} Signed out at \code{/}; submit \code{participant1@habitarc.test} with wrong password \code{WrongPassword123!}, sign in with valid credential, then click \textbf{Sign out}.
+  \item \textbf{Expected \& Actual:} Invalid login shows generic alert \emph{``Email or password is incorrect. Please try again.''} and clears the password field (\code{EV-UAT-01a}). Valid login opens \textbf{Your workspace} showing server-owned \code{Role: Participant} and \code{Account Timezone: Asia/Bangkok} (\code{EV-UAT-01b}). \textbf{Sign out} revokes the session and returns to sign-in (\code{EV-UAT-01c}; minor non-defect observation: empty fields keep red error border after sign-out). \emph{Tester: Onsinee Chotchuangsakulchai, 20:43 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.31\textwidth}{EV-UAT-01a-wrong-password.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-01b-workspace.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-01c-signed-out.png}
+  \caption{\code{DEMO-A1} (\code{EV-UAT-01a/01b/01c}): Generic failed-login alert with cleared password, Participant workspace with server-owned timezone/role, and returned sign-in view after session revocation.}
+\end{figure}
+
+\subsubsection*{DEMO-A2: Manager Template, Inline Habit Setup (\code{\#44}/\code{\#51}), and Today Completion (\code{F02}--\code{F04}, UAT Item 2)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} Sign in as \code{manager@habitarc.test}, verify \code{* Required} markers, create \code{UAT-F1 Focused Study} (\code{minutes}, min \code{5}, max \code{45}). Sign in as \code{participant1@habitarc.test}, select the template, start a Habit with \code{Daily Target = 60} (exceeding entry max \code{45} per \code{BR-03}) and all 7 weekdays, then log \code{25} minutes three times.
+  \item \textbf{Expected \& Actual:} Template publishes with \code{5--45 minutes}; \textbf{Start your Habit} opens directly inline below the selected card (\code{EV-UAT-02d}); Today starts at \code{0 / 60 minutes (0\% $\cdot$ In progress)} and reaches \code{75 / 60 minutes}, \code{125\% $\cdot$ Completed} across 3 individual entries with the progress bar visually capped at 100\% per \code{BR-13} (\code{EV-UAT-02h}). \emph{Tester: Onsinee Chotchuangsakulchai, 20:51--21:07 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.31\textwidth}{EV-UAT-02a-manager-form.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-02d-inline-setup.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-02h-completed.png}
+  \caption{\code{DEMO-A2} (\code{EV-UAT-02a/02d/02h}): Required markers on Manager template form (\code{\#44}), inline Habit setup directly under \code{UAT-F1 Focused Study} (\code{M01}/\code{\#51}), and \code{75 / 60 minutes (125\%)} with progress bar capped at 100\%.}
+\end{figure}
+
+\subsubsection*{DEMO-A3: PostgreSQL Persistence Across Hard Reload and Fresh Incognito Sign-In (\code{F05}, \code{AC-F05-3}, UAT Item 4)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} As \code{participant1@\allowbreak{}habitarc.\allowbreak{}test}, perform a hard reload (\code{Cmd/\allowbreak{}Ctrl+Shift+R}), then sign out, open a fresh private/\allowbreak{}incognito window, and sign in again on \code{sd31d6c61-\allowbreak{}00014-niq}.
+  \item \textbf{Expected \& Actual:} Both hard reload (\code{EV-UAT-04a}) and fresh incognito sign-in (\code{EV-UAT-04c}) retrieve \code{UAT-F1 Focused Study} once at \code{75 / 60 minutes (125\% $\cdot$ Completed)} with all three 25-minute entries and zero duplicate rows. \emph{Tester: Onsinee Chotchuangsakulchai, 21:30--21:36 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.47\textwidth}{EV-UAT-04a-reload-top.png}\hfill
+  \uatimg{0.47\textwidth}{EV-UAT-04c-incognito-today.png}
+  \caption{\code{DEMO-A3} (\code{EV-UAT-04a/04c}): Hard reload and fresh private-window login both recover persisted \code{75 / 60 minutes} and 3 entries from Cloud SQL.}
+\end{figure}
+
+\subsubsection*{DEMO-A4: History Corrections, Bound Rejection, and Streak Recalculation (\code{F06}, \code{F09}, UAT Item 5)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} Open \textbf{View history} on \code{UAT-F1 Focused Study} (\code{Current/Longest Streak: 1 day}). Attempt to edit a 25-minute entry to \code{46} (above template max \code{45}); change to \code{15}; delete another 25-minute entry via confirmation; edit the \code{15}-minute entry to \code{35}.
+  \item \textbf{Expected \& Actual:} \code{46} is rejected with \emph{``Amount must be a whole number from 5 to 45 minutes.''} and keeps the form open (\code{EV-UAT-05b}). Edit to \code{15} gives \code{65 / 60}; deleting 25 drops Today to \code{40 / 60 (66\% $\cdot$ In progress)} and drops \textbf{Lifetime Streaks} to \code{0 days / 0 days} (\code{EV-UAT-05e}); editing \code{15} to \code{35} restores \code{60 / 60 (100\% $\cdot$ Completed)} and recalculates Streaks back to \code{1 day / 1 day} (\code{EV-UAT-05f}). \emph{Tester: Onsinee Chotchuangsakulchai, 21:40--21:44 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.31\textwidth}{EV-UAT-05b-edit-46-rejected.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-05e-entry-deleted.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-05f-edit-35-completed.png}
+  \caption{\code{DEMO-A4} (\code{EV-UAT-05b/05e/05f}): Validation rejection at \code{46 > 45}, deletion dropping Streak to \code{0 days}, and edit to \code{35} restoring \code{60/60} and \code{1 day} Streak.}
+\end{figure}
+
+\subsubsection*{DEMO-A5: Tomorrow-Effective Goal Revision Preserving Today's Rules (\code{F07}, \code{BR-10}, UAT Item 6)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} Click \textbf{Edit goal settings} on \code{UAT-F1 Focused Study}. Submit invalid \code{Daily Target = 4} (below template min \code{5}), then save \code{Daily Target = 45} with Sunday unchecked.
+  \item \textbf{Expected \& Actual:} \code{4} fails with \emph{``Daily Target must be a whole number from 5 to 1,440 minutes.''} (\code{EV-UAT-06b}). Saving \code{45} displays \textbf{Pending settings from 2026-12-13} (\code{EV-UAT-06c}) while Today remains governed by \code{60 minutes} (\code{60 / 60 minutes}, \code{EV-UAT-06e}). \emph{Tester: Onsinee Chotchuangsakulchai, 21:45--21:47 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.31\textwidth}{EV-UAT-06b-target-4-rejected.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-06c-saved-pending.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-06e-today-unchanged.png}
+  \caption{\code{DEMO-A5} (\code{EV-UAT-06b/06c/06e}): Goal Target \code{4} rejected below minimum, tomorrow's \code{45}-minute revision queued from \code{2026-12-13}, and Today left untouched at \code{60 / 60}.}
+\end{figure}
+
+\subsubsection*{DEMO-A6: In-App Reminder Validation, Due Indicator, and Disable (\code{F10}, \code{BR-15}, UAT Item 7)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} Manager creates \code{UAT-F1 Daily Walk} (\code{10--60 minutes}); Participant 1 starts Habit (\code{30 minutes}, every day, \code{0} entries). Submit empty Reminder time, then save \code{00:01} (already passed in \code{Asia/Bangkok}), verify Today, then click \textbf{Disable Reminder}.
+  \item \textbf{Expected \& Actual:} Empty time rejects with valid-time error (\code{EV-UAT-07c}); saving \code{00:01} surfaces \code{Reminder due $\cdot$ 00:01 (Asia/Bangkok)} on Today (\code{EV-UAT-07e}); disabling clears the badge (\code{EV-UAT-07f-disabled-today}). Non-defect observation: native browser \code{<input type="time">} rendered 12-hour \code{12:01 AM}. \emph{Tester: Nakagamon Saengdara, 22:21--22:31 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.31\textwidth}{EV-UAT-07c-empty-rejected.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-07e-due.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-07f-disabled-today.png}
+  \caption{\code{DEMO-A6} (\code{EV-UAT-07c/07e/07f-disabled-today}): Empty reminder validation error, due indicator on Today for unmet \code{00:01} Habit, and cleared indicator after disabling.}
+\end{figure}
+
+\subsubsection*{DEMO-A7: Template Maintenance and Permanent Habit Archiving (\code{F08}, \code{BR-11/12}, UAT Items 8 \& 10)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} Manager edits \code{UAT-F1 Focused Study}, renames to \code{UAT-F1 Deep Study}, and permanently archives it. Participant 1 verifies preserved Habit on Today/Your Habits and absence from template library, then clicks \textbf{Archive Habit} and \textbf{Confirm archive}.
+  \item \textbf{Expected \& Actual:} Measurement Unit, Minimum, and Maximum are locked because a Habit references the template (\code{EV-UAT-08a}); archived template disappears from new Habit selection while Participant 1's Habit stays loggable (\code{EV-UAT-08e}); Habit archiving schedules exclusive end \code{2026-12-13} while retaining Today active, hiding edit/archive buttons, and preserving History/Report access (\code{EV-UAT-10b}, \code{EV-UAT-10c}). \emph{Tester: Nakagamon Saengdara, 22:33--22:50 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.47\textwidth}{EV-UAT-08a-fields-locked.png}\hfill
+  \uatimg{0.47\textwidth}{EV-UAT-08e-habit-preserved.png}
+  \vspace{4pt}
+  \uatimg{0.47\textwidth}{EV-UAT-10b-scheduled.png}\hfill
+  \uatimg{0.47\textwidth}{EV-UAT-10c-card.png}
+  \caption{\code{DEMO-A7} (\code{EV-UAT-08a/08e}, \code{EV-UAT-10b/10c}): Locked unit/bounds on used template, existing Habit preserved after template archive, and tomorrow-effective Habit archive state.}
+\end{figure}
+
+\subsubsection*{DEMO-A8: Seven- and Thirty-Day Progress Summaries (\code{F11}, \code{BR-16/17}, UAT Item 9)}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Preconditions \& Steps:} Open \textbf{View progress report} on \code{UAT-F1 Deep Study} (started today \code{2026-12-12}), switch Period to \code{30 calendar dates}, and switch Habit selector to \code{UAT-F1 Daily Walk}.
+  \item \textbf{Expected \& Actual:} Window correctly ends yesterday (\code{Asia/Bangkok}), displaying \code{Recorded activity: 0 minutes}, \code{Completed Days: 0 of 0 scheduled dates}, and \code{Completion Rate: Not scheduled} (never dividing by zero, \code{BR-17}), while showing Lifetime Streaks separately (\code{1 day} for Deep Study, \code{0 days} for Daily Walk) across 7-day (\code{EV-UAT-09a}), 30-day (\code{EV-UAT-09b}), and Habit switches (\code{EV-UAT-09c}). \emph{Tester: Nakagamon Saengdara, 22:45--22:47 +07.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.31\textwidth}{EV-UAT-09a-7day.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-09b-30day.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-09c-walk.png}
+  \caption{\code{DEMO-A8} (\code{EV-UAT-09a/09b/09c}): 7-day and 30-day reports for a same-day Habit showing \code{Not scheduled} and separate Lifetime Streaks, plus Habit dropdown switching.}
+\end{figure}
+
+\subsubsection*{DEMO-A9: UI Isolation and Backend API / Role / Ownership Access Evidence (\code{F01}/\code{F02}/\code{F06}/\code{F11}, \code{NFR-01})}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{UI Isolation (UAT Item 3, \code{EV-UAT-03d/03g/03h}):} Manager opening \code{/reports} or Participant 1's \code{/habits/<id>/history} URL sees \emph{``Report unavailable''} / \emph{``History unavailable''}; Participant 2 opening Participant 1's history URL likewise sees \emph{``History unavailable''} with zero private rows exposed.
+  \item \textbf{Why Backend Evidence Matters:} Hidden UI buttons do not enforce security. Backend access protection on \code{v1.0.0} is established across three independent layers below: (1) live Cloud Run HTTPS checks, (2) full 18-function HTTP matrix in \code{tests/\allowbreak{}access-\allowbreak{}matrix.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} on \code{dbc97d7}, and (3) 53 production HTTP checks on compiled \code{dist/\allowbreak{}server/\allowbreak{}server.\allowbreak{}js} in \code{scripts/\allowbreak{}verify-\allowbreak{}performance.\allowbreak{}ts}.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \uatimg{0.31\textwidth}{EV-UAT-03d-manager-reports.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-03g-p2-history.png}\hfill
+  \uatimg{0.31\textwidth}{EV-UAT-03h-manager-history.png}
+  \caption{\code{DEMO-A9} (\code{EV-UAT-03d/03g/03h}): Manager denied \code{/reports} and Participant 1's history URL; Participant 2 denied Participant 1's history URL.}
+\end{figure}
+
+\begin{lstlisting}[caption={Live Cloud Run \code{sd31d6c61-00014-niq} + \code{sd31d6c61-pg} (\code{RUNNABLE}) checks (2026-12-14 05:05 +07)}]
+$ python3 deploy/smoke_test.py https://sd31d6c61-4d7hbszvwq-as.a.run.app
+PASS /
+PASS /api/auth/get-session
+
+$ curl -sS -i https://sd31d6c61-4d7hbszvwq-as.a.run.app/ | head -n 5
+HTTP/2 200 | cache-control: no-store | x-content-type-options: nosniff # 9,892B HTML
+
+$ curl -sS -i https://sd31d6c61-4d7hbszvwq-as.a.run.app/api/auth/get-session
+HTTP/2 200 | cache-control: no-store | x-content-type-options: nosniff # body: null
+
+$ curl -sS -i https://sd31d6c61-4d7hbszvwq-as.a.run.app/reports
+HTTP/2 401 | cache-control: no-store | x-content-type-options: nosniff # unauth denied
+
+$ curl -sS -i https://sd31d6c61-4d7hbszvwq-as.a.run.app/habits/missing/history
+HTTP/2 401 | cache-control: no-store | x-content-type-options: nosniff # unauth denied
+
+$ curl -sS -i -X POST -H "Origin: https://sd31d6c61-4d7hbszvwq-as.a.run.app" \
+  -H "Content-Type: application/json" -d '{"email":"probe@example.com"}' \
+  https://sd31d6c61-4d7hbszvwq-as.a.run.app/api/auth/sign-up/email
+HTTP/2 404 | cache-control: no-store | x-content-type-options: nosniff # Not found
+
+$ curl -sS -i -X POST -H "Origin: https://evil.example" \
+  -H "Content-Type: application/json" -d '{"email":"probe@example.com"}' \
+  https://sd31d6c61-4d7hbszvwq-as.a.run.app/api/auth/sign-in/email
+HTTP/2 403 | cache-control: no-store | x-content-type-options: nosniff # Forbidden
+\end{lstlisting}
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{44mm} >{\RaggedRight\arraybackslash}p{40mm} >{\RaggedRight\arraybackslash}p{84mm}@{}}
+\toprule
+\textbf{Backend Layer / Suite} & \textbf{Commit / Target} & \textbf{Verified Access \& Security Outcomes} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Backend Layer / Suite} & \textbf{Commit / Target} & \textbf{Verified Access \& Security Outcomes} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{tests/access-matrix.\allowbreak{}integration.test.ts} & \code{dbc97d7} (\code{vp dev} + isolated PostgreSQL) & Tests all 18 exported server functions in \code{src/server/functions.ts}, SSR routes (\code{/}, \code{/habits/\$habitId/history}, \code{/reports}), and \code{/api/auth/*}: anonymous \code{401}, Participant on Manager ops \code{403}, Manager on Participant ops \code{403}, cross-Participant \code{habitId}/\code{entryId} \code{404}, spoofed \code{participantId} ignored, missing/foreign \code{origin} \& \code{sec-fetch-site: cross-site} \code{403}, \code{GET}/\code{POST} mismatch, revoked session \code{401}, disabled Better Auth paths (\code{sign-up/email}, password reset, \code{change-password}, \code{update-user}, \code{delete-user}), \code{429} throttling after 10 bad logins, and untouched SQL rows. \\
+\addlinespace[2pt]
+\code{verifyProductionAccessMatrix} (\code{scripts/verify-performance.ts}) & \code{f9cb84b} (0 app/schema/deploy diff to \code{dbc97d7}; \code{dist/server/server.js}) & 53 HTTP assertions against compiled production Seroval RPC endpoints: 17 protected server functions anonymous \code{401}, 4 Manager ops as Participant \code{403}, 13 Participant ops as Manager \code{403}, 8 cross-Participant \code{404}, missing/foreign origin \& \code{sec-fetch-site: cross-site} \code{403}, \code{no-store} \& \code{nosniff} on all 45 matrix calls, 4 SSR route checks (\code{401}, \code{401}, \code{403}, \code{404}), disabled \code{sign-up/email} \code{404}, revoked sign-out \code{401}, and HTTP \code{429} on 11th bad attempt. \\
+\end{longtable}
+}
+
+\label{sec:part-a-end}

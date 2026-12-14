@@ -1,0 +1,110 @@
+\section{Part C: Final Requirements and Verification Traceability}\label{sec:part-c}
+
+\subsection{Embedded Complete Engineering Documents (Appendices A--D)}
+
+Rather than repeating full specification prose here or pointing outside the submission PDF, the complete final specifications, contracts, and architecture records are embedded verbatim in this document with alignment notes for \code{v1.0.0} (\code{dbc97d7}):
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Appendix A (pp.~\pageref{app:srs}--\pageref{app:srs-end}):} Complete Final Software Requirements Specification (\code{docs/srs.md}), canonical Glossary (\code{GLOSSARY.md}), and \code{v1.0.0} baseline alignment note covering Lab 5 Portal cutover, Lab 6 \code{\#44}, and Lab 7 \code{M01}/\code{\#45}.
+  \item \textbf{Appendix B (pp.~\pageref{app:features}--\pageref{app:features-end}):} Complete Feature Inventory (\code{docs/features.md}) for \code{F01}--\code{F12} plus Lab 7 maintenance \code{M01}.
+  \item \textbf{Appendix C (pp.~\pageref{app:sds}--\pageref{app:sds-end}):} Complete System-Level Design Specification (\code{docs/system-sds.md}), Architecture Decision Records (\code{ADR 0001}--\code{0004}), and \code{v1.0.0} architecture summary (7 Drizzle migrations, 18 server functions, Student Cloud Portal topology).
+  \item \textbf{Appendix D (pp.~\pageref{app:contracts}--\pageref{app:contracts-end}):} All 12 Feature Contracts and paired AC/STS tables (\code{F01}--\code{F12}), \code{M01} contract delta (\code{AC-M01-1/STS-M01-1}), and F08/F11/F12 verification ledgers.
+\end{itemize}
+
+\subsection{Final Requirement-to-Verification Traceability Matrix}
+
+Every baseline requirement (\code{12} FRs, \code{17} BRs, \code{8} NFRs; \code{43} paired AC/STS contracts plus \code{AC-M01-1}) is preserved and traced below to final execution on \code{v1.0.0} (\code{dbc97d7}, CI \code{48779431134}, Deploy \code{48829592525}, live Cloud Run \code{sd31d6c61-00014-niq}) and BunnyFit independent acceptance (2026-12-12). Where an evaluation executed on \code{f9cb84b} (load/prod access) or \code{cf57e63} (local recovery drill), \code{git diff} confirms zero application (\code{src/}), schema (\code{drizzle/}), deployment (\code{deploy/}), or \code{Dockerfile} changes to \code{dbc97d7} (\code{f9cb84b..dbc97d7} added only \code{\#19} recovery scripts/tests and docs; \code{cf57e63..dbc97d7} changed docs/PDF only).
+
+{
+\setlength{\tabcolsep}{2.8pt}
+\scriptsize
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{20mm} >{\RaggedRight\arraybackslash}p{8mm} >{\RaggedRight\arraybackslash}p{33mm} >{\RaggedRight\arraybackslash}p{68mm} >{\RaggedRight\arraybackslash}p{36mm}@{}}
+\toprule
+\textbf{Req. / Feature} & \textbf{Spr.} & \textbf{AC/STS or Target} & \textbf{Actual Verification File / Measurement} & \textbf{Final Result \& Version} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Req. / Feature} & \textbf{Spr.} & \textbf{AC/STS or Target} & \textbf{Actual Verification File / Measurement} & \textbf{Final Result \& Version} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\textbf{FR-01}\newline (\code{F01}) & 1 & \code{AC-F01-1/3}: Login, logout, identity & \code{tests/auth.integration.test.ts} (18 tests); \code{e2e/habit-setup.spec.ts}; \code{tests/account-screen.test.tsx}; UAT item 1 (\code{EV-UAT-01a/b/c}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-02}\newline (\code{F01}, all ops) & 1--3 & \code{AC-F01-2/4}, \code{AC-F12-1}: Backend role/owner & \code{tests/access-matrix.integration.test.ts} (18 server fns); \code{verifyProductionAccessMatrix} (53 prod checks, \code{f9cb84b}); live \code{sd31d6c61-00014-niq} \code{200}/\code{401}/\code{403}/\code{404} + \code{no-store}/\code{nosniff} (2026-12-14); UAT items 1, 3. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}/\code{f9cb84b}, 2026-12-14) \\
+\addlinespace[2pt]
+\textbf{FR-03}\newline (\code{F02}) & 1 & \code{AC-F02-1..3}: Template CRUD & \code{tests/templates.unit.test.ts} (4), \code{templates.integration.test.ts} (5), \code{workspace-templates.test.tsx} (7); UAT items 2, 3, 8. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-04}\newline (\code{F03}, \code{M01}) & 1 & \code{AC-F03-1..4}, \code{M01}: Habit setup & \code{tests/habits.integration.test.ts} (30), \code{workspace-habits.test.tsx} (18), \code{e2e/habit-setup.spec.ts}; UAT item 2 (\code{EV-UAT-02d}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-05}\newline (\code{F04}) & 1 & \code{AC-F04-1..5}: Record, retry, Today & \code{tests/entries.unit.test.ts} (9), \code{entries.integration.test.ts} (23), \code{workspace-today.test.tsx} (6), \code{e2e/activity-entries.spec.ts}; UAT items 2, 4. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-06}\newline (\code{F06}) & 2 & \code{AC-F06-1..4}: History \& corrections & \code{tests/entries.integration.test.ts}, \code{e2e/activity-entries.spec.ts}, \code{e2e/accessibility-responsive.spec.ts}; UAT items 3, 5. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-07}\newline (\code{F07}) & 2 & \code{AC-F07-1..3}: Goal revisions & \code{tests/habits.integration.test.ts}, \code{tests/tracking.unit.test.ts} (5), \code{workspace-habits.test.tsx}; UAT item 6 (\code{EV-UAT-06b/c/e}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-08}\newline (\code{F08}) & 2 & \code{AC-F08-1..4}: Lifecycle \& archive & \code{tests/habits.integration.test.ts}, \code{entries.integration.test.ts}, \code{e2e/habit-setup.spec.ts}; UAT items 8, 10. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-09}\newline (\code{F09}) & 2 & \code{AC-F09-1..3}: Current/longest Streaks & \code{tests/tracking.unit.test.ts}, \code{entries.integration.test.ts}, \code{e2e/activity-entries.spec.ts}; UAT item 5 (\code{1->0->1}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-10}\newline (\code{F10}) & 2 & \code{AC-F10-1/2}: In-app Reminders & \code{tests/habits.integration.test.ts}, \code{entries.integration.test.ts}, \code{workspace-today.test.tsx}, \code{e2e/activity-entries.spec.ts}; UAT item 7. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-11}\newline (\code{F11}) & 3 & \code{AC-F11-1..3}: 7/30-date reports & \code{tests/reports.unit.test.ts} (3), \code{entries.integration.test.ts}, \code{workspace-report.test.tsx} (1), \code{e2e/activity-entries.spec.ts}; UAT items 3, 9. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, \code{00014-niq}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{FR-12}\newline (\code{F05}, \code{F12}) & 1, 3 & \code{AC-F05-1..4}, \code{AC-F12-1..4}: Release \& handoff & Docker/CI/Deploy \code{48829592525} PASS; \code{AC-F05-1} \& \code{AC-F12-1/3/4} PASS; local restore \code{12.41 s} PASS. Open: Cloud SQL backup/IAM \code{403} (\code{NFR-06}). & \badgeincomplete\ \textbf{(IAM BLOCKED)} \code{v1.0.0} (\code{dbc97d7}, \code{AC-F12-2} / \code{\#19}) \\
+\midrule
+\textbf{BR-01}\newline (\code{F01}, \code{F03}--\code{11}) & 1--3 & Private records; manager templates only & \code{tests/access-matrix.integration.test.ts}; \code{tests/entries.integration.test.ts}; UAT item 3. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-02}\newline (\code{F02}, \code{F08}) & 1--2 & Minutes/counts; $1 \le \min \le \max \le \textrm{ceil}$ & \code{tests/\allowbreak{}templates.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts}; \code{templates.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts}; SQL check constraints; UAT items 2, 8. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-03}\newline (\code{F03},\code{04},\code{06},\code{07}) & 1--2 & Whole-number bounds; target $\ge$ min & \code{tests/habits.integration.test.ts}; \code{entries.integration.test.ts}; UAT items 2 (60 on 5--45), 5 (\code{46} rejected), 6 (\code{4} rejected). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-04}\newline (\code{F03},\code{04},\code{06},\code{07}) & 1--2 & Daily ceilings 1,440 min / 1,000,000 cnts & \code{tests/entries.integration.test.ts} (concurrent ceiling race); \code{habits.integration.test.ts}; UAT item 6 error text. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-05}\newline (\code{F03},\code{07},\code{09}--\code{11}) & 1--3 & Nonempty weekdays; per-day target & \code{tests/habits.integration.test.ts}; \code{tracking.unit.test.ts}; \code{e2e/habit-setup.spec.ts}; UAT items 2, 6, 7. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-06}\newline (\code{F04}, \code{F06}) & 1--2 & Deliberate saves sum; retry counts once & \code{tests/entries.integration.test.ts} (receipt replay); \code{e2e/activity-entries.spec.ts}; UAT item 2 (three 25-min saves = 75). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-07}\newline (\code{F01}, \code{F03}--\code{11}) & 1--3 & Fixed Account Timezone (\code{Asia/Bangkok}) & \code{tests/habits.integration.test.ts}; \code{entries.integration.test.ts}; \code{account-date-refresh.test.tsx}; UAT \code{Asia/Bangkok} header. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-08}\newline (\code{F03},\code{04},\code{06},\code{08}) & 1--2 & 7-day window within tracking period & \code{tests/entries.unit.test.ts}; \code{entries.integration.test.ts} (pre-start, future, $>$6d, post-archive); UAT items 2, 10. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-09}\newline (\code{F04},\code{06},\code{09},\code{11}) & 1--3 & Off-schedule in totals, no Streak credit & \code{tests/entries.integration.test.ts}; \code{reports.unit.test.ts}; \code{e2e/activity-entries.spec.ts}. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, CI \code{48779431134}) \\
+\addlinespace[2pt]
+\textbf{BR-10}\newline (\code{F07}, \code{F09}, \code{F11}) & 2--3 & Revisions from tomorrow; history intact & \code{tests/habits.integration.test.ts}; \code{entries.integration.test.ts}; UAT item 6 (\code{45} from tomorrow, today stays \code{60}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-11}\newline (\code{F03}, \code{F08}--\code{11}) & 1--3 & $\le 1$ active Habit/template; archive tomorrow & \code{tests/habits.integration.test.ts} (\code{habit\_no\_overlapping\_periods}); \code{entries.integration.test.ts}; UAT item 10. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-12}\newline (\code{F02}, \code{F03}, \code{F08}) & 1--2 & Used template unit/bounds immutable & \code{tests/habits.integration.test.ts} (lock race + trigger); \code{templates.integration.test.ts}; UAT item 8 (\code{EV-UAT-08a/e}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-13}\newline (\code{F04},\code{06},\code{09},\code{11}) & 1--3 & Total $\ge$ target; bar capped at 100\% & \code{tests/entries.unit.test.ts}; \code{workspace-today.test.tsx}; \code{e2e/accessibility-responsive.spec.ts}; UAT item 2 (\code{125\%}, bar 100\%). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-14}\newline (\code{F09}) & 2 & Consecutive scheduled completions & \code{tests/tracking.unit.test.ts}; \code{entries.integration.test.ts} (midnight, revisions, corrections); UAT item 5 (\code{1->0->1}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-15}\newline (\code{F10}) & 2 & Local Reminder due only when unmet & \code{tests/habits.integration.test.ts}; \code{entries.integration.test.ts} (DST, completion, disable); UAT item 7. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-16}\newline (\code{F11}) & 3 & 7/30-date window ending yesterday & \code{tests/reports.unit.test.ts}; \code{entries.integration.test.ts}; \code{e2e/activity-entries.spec.ts}; UAT item 9. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\addlinespace[2pt]
+\textbf{BR-17}\newline (\code{F11}) & 3 & Per-Habit totals; \code{Not scheduled} on 0 & \code{tests/reports.unit.test.ts}; \code{entries.integration.test.ts}; UAT item 9 (\code{EV-UAT-09a/b/c}). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, 2026-12-12) \\
+\midrule
+\textbf{NFR-01}\newline Security & 1--3 & Zero unauthorized reads/writes; CSRF, cookies, 10/min throttle & \code{access-matrix.integration.test.ts} (18 fns, \code{dbc97d7}); \code{verifyProductionAccessMatrix} (53 prod checks, \code{f9cb84b}); \code{auth.integration.test.ts} (18); live \code{sd31d6c61-00014-niq} \code{200}/\code{401}/\code{403}/\code{404} + \code{no-store}/\code{nosniff} (2026-12-14); UAT items 1, 3. & \badgepass\ \code{v1.0.0} (\code{dbc97d7}/\code{f9cb84b}, 2026-12-14) \\
+\addlinespace[2pt]
+\textbf{NFR-02}\newline Concurrency & 1--3 & Idempotent creates, atomic ceilings, version conflicts & \code{entries.integration.test.ts} (ceiling race, date move race, version conflict); \code{habits.integration.test.ts} (active lock, template-edit lock). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, CI \code{48779431134}) \\
+\addlinespace[2pt]
+\textbf{NFR-03}\newline Accessibility & 1--3 & WCAG 2.2 AA; 0 serious/critical axe; manual screen-reader & \code{e2e/accessibility-responsive.spec.ts} (\code{@axe-core/playwright}: \code{0} serious/critical findings across all screens/forms, focus $\ge$ 2 px, keyboard Tab/Enter/Space, live \code{role="alert"}); manual macOS \code{27.2.1} VoiceOver walkthrough on Google Chrome \code{159.0.8154.59} PASS on \code{v1.0.0} (\code{sd31d6c61-00014-niq}, Theeraphat Jaingam, 2026-12-14). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, VoiceOver/Chrome 2026-12-14) \\
+\addlinespace[2pt]
+\textbf{NFR-04}\newline Responsive & 1--3 & 360px \& 1280px widths without overflow; 200\% zoom & \code{e2e/accessibility-responsive.spec.ts} (\code{360x800}, \code{1280x800}, 200\% zoom \code{640x400@2x}, 200\% text resize: \code{scrollWidth <= clientWidth} PASS). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, CI \code{48779431134}) \\
+\addlinespace[2pt]
+\textbf{NFR-05}\newline Performance & 1, 3 & 10 users, 10 Habits, 10k entries: warm p95 $\le 1,000$ ms, 0 errors & \code{vp run verify:performance} (\code{f9cb84b}, 0 app/schema/deploy diff to \code{dbc97d7}): 1,000,001 entries, 300s run, 52,141 reqs, 0 errors; warm read p95 \textbf{15.16 ms}, write p95 \textbf{12.18 ms}; cold startup 455.72 ms reported separately. & \badgepass\ \code{f9cb84b}/\code{dbc97d7} (15.16 / 12.18 ms $\le 1,000$ ms) \\
+\addlinespace[2pt]
+\textbf{NFR-06}\newline Durability / Recovery & 1, 3 & Persist across restart; daily backups $\le 24$h; restore $\le 60$ min & \code{release-tests/image.test.ts} \& UAT item 4 PASS (\code{dbc97d7}); live \code{sd31d6c61-pg} verified \code{RUNNABLE} on 2026-12-14; local \code{postgres:16-alpine} drill (\code{cf57e63}): \code{12.41 s $\le$ 60 min}, 0h RPO; live Cloud SQL restore blocked by intentional TA-managed Portal least-privilege IAM (\code{403} on \code{backups list}; deployer/runner SAs scoped to deploy/runtime only) \& newest \code{BACKUP\_VOLUME} \code{2026-12-04} (idle cost-saving pauses outside 03:00 UTC). & \badgeincomplete\ \textbf{(IAM BLOCKED)} Local drill \& persistence PASS; Portal IAM \code{403} / backup age \\
+\addlinespace[2pt]
+\textbf{NFR-07}\newline Reproducibility & 1--3 & Clean teammate setup, CI gate, immutable tag/digest & \code{CI 48779431134}, \code{Deploy 48829592525}, \code{v1.0.0} digest \code{e80a5fb0...}, PR \code{\#25} gate proof PASS; Chanya Poolketkij clean local \code{v1.0.0} README setup, migrate, seed, build, test, and repeat-setup check (\code{AC-F05-1}) PASS (2026-12-14). & \badgepass\ \code{v1.0.0} (\code{dbc97d7}, Chanya setup 2026-12-14) \\
+\addlinespace[2pt]
+\textbf{NFR-08}\newline Cost / Continuity & 1--3 & Bounded Portal/trial budget; access through grading & Portal resources bounded (\code{db-f1-micro}, \code{max-instances: 1}, 15-conn budget, \$0 personal trial spend, ADR 0002); team intentionally pauses \code{sd31d6c61-pg} when idle to save cost and starts it on demand --- verified \code{RUNNABLE} on 2026-12-12 UAT and 2026-12-14 05:05 +07 (\code{smoke\_test.py} \& live \code{200}/\code{401}/\code{403}/\code{404} PASS); kept running for grading. & \badgepass\ \code{v1.0.0} (2026-12-14, cost-managed on-demand DB) \\
+\end{longtable}
+}
+
+\label{sec:part-c-end}

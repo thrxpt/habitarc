@@ -1,0 +1,740 @@
+\section{Appendix D: Complete Feature Contracts, AC, and STS (F01--F12 and M01)}\label{app:contracts}
+\subsection{F01 --- Accounts and authorization}
+Status: accepted contract baseline following Q25. Implemented locally with real-PostgreSQL integration, rendered-form, and running TanStack HTTP tests; see operator instructions and the verification ledger. Current Chromium coverage and remaining release/accessibility/cloud gates are recorded in the Deliverable 1 ledger. Earlier feature-level results remain historical evidence.
+
+Sprint 1. FR-01--02, BR-01/07, NFR-01/07. No feature prerequisites. Deliver secure provisioning, login/logout/current identity, and reusable server-side role/ownership checks. Owner A; teammate B reviews and attempts misuse. The Better Auth compatibility/provisioning spike is an early gate.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F01-1 /\allowbreak{} STS-F01-1 & Integration + E2E & Provision A, B, M; sign in using valid and invalid passwords & Valid users receive the correct identity/\allowbreak{}role; invalid credentials disclose no account details; no credential is logged \\
+\addlinespace[2pt]
+AC-F01-2 /\allowbreak{} STS-F01-2 & Integration & Call signup directly, submit a forged role, then call every newly added protected operation anonymously/\allowbreak{}as wrong role/\allowbreak{}as B against A's records & Signup/\allowbreak{}role escalation fail; private records are never disclosed or mutated; manager template privileges never imply participant-history access \\
+\addlinespace[2pt]
+AC-F01-3 /\allowbreak{} STS-F01-3 & Integration & Login on instance 1; logout/\allowbreak{}revoke, then reuse the cookie on instance 2; advance past expiry & Revoked/\allowbreak{}expired sessions fail immediately on the next validated request; required cookie attributes are present \\
+\addlinespace[2pt]
+AC-F01-4 /\allowbreak{} STS-F01-4 & Integration & Send cross-origin writes, exceed login limit across replicas, and attempt spoofed forwarding headers & Unsafe writes fail; shared limiter blocks excess attempts; untrusted headers cannot evade the configured identity policy \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+Extend STS-F01-2's protected-operation matrix with each feature. F01's first delivery does not prove future endpoints secure.
+
+\subsubsection{Feature design: login, API, and data}
+The sign-in screen accepts email/password with labels, required-field feedback, generic invalid-credential errors, rate-limit guidance, and disabled pending/unhydrated controls. The form uses POST even before JavaScript attaches. A validated session displays current name/email/role and the corresponding workspace. Sign out revokes the database session, then refreshes identity. Failed logout remains an error, rather than implying success.
+
+Better Auth owns \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}sign-\allowbreak{}in/\allowbreak{}email} (POST \code{\{email,password\}}), \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}get-\allowbreak{}session} (GET, identity/session or null), and \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}sign-\allowbreak{}out} (POST). No signup, recovery, invitation, or role-changing route is mounted. Passwords are hashed by Better Auth's credential APIs; provisioning requires at least twelve characters. Never store credentials in client local storage, logs, or Git. Use only private synthetic-account provisioning. The session cookie is HttpOnly, Secure in production, SameSite=Lax; expiry is seven days, with rolling renewal at most daily and no cookie-session cache. Revalidate persisted sessions on every protected operation, including across independent instances after logout/expiry.
+
+\code{getIdentity} (GET server function) returns the session-derived \code{\{id,name,email,role,timezone\}} or null. \code{getWorkspace\allowbreak{}} (GET, requested role) checks that role against the persisted identity; input cannot change it. HTTP 401 is unauthenticated, 403 forbidden, 400 invalid workspace, 429 login throttling, and 503 safe service failure. Shared canonical-origin checks reject unsafe application writes; login throttling admits at most ten requests per IP/minute atomically in PostgreSQL. Actual cloud proxy behavior remains a deployment check.
+
+Migrations \code{0000\_\allowbreak{}auth.\allowbreak{}sql} and \code{0001\_\allowbreak{}account-\allowbreak{}timezone.\allowbreak{}sql} create Better Auth user/account/session/verification/rate-limit persistence and add the fixed server-owned Account Timezone. Drizzle and \code{pg} share the application database; the library owns hashing and token creation. No separate authentication store or public account-administration UI is required. Operator input, replay-safe provisioning, credential-file permissions, and exact environment-variable rules are documented in \code{docs/\allowbreak{}auth.\allowbreak{}md} and README.
+
+
+\subsection{F02 --- Template creation and selection}
+Status: implemented and integrated into \code{sprint-\allowbreak{}1} through reviewed PR \#26. Current execution results and remaining release gates are recorded in the Deliverable 1 evidence ledger. The reviewed increment is now released on main through PR \#32; its exact version and known verification gaps are recorded in Part F.
+
+Sprint 1. FR-03, BR-02/12, NFR-01. Depends on F01. Owner B; A reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F02-1 /\allowbreak{} STS-F02-1 & Integration + E2E & M creates a Focused Study template, minutes, bounds 5--45; A opens selection after reload & Exact persisted template appears with unit/\allowbreak{}range guidance \\
+\addlinespace[2pt]
+AC-F02-2 /\allowbreak{} STS-F02-2 & Unit + integration & Submit zero/\allowbreak{}fractional/\allowbreak{}inverted bounds, unsupported units, or maximum above unit ceiling & Backend rejects invalid definitions without partial writes \\
+\addlinespace[2pt]
+AC-F02-3 /\allowbreak{} STS-F02-3 & Integration & A attempts template creation directly; unauthenticated caller attempts restricted reads/\allowbreak{}writes & Forbidden operation fails; no template or private record is changed \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+Mutable library maintenance is F08; template-use constraints must already be represented safely in the Sprint 1 data model.
+
+\subsubsection{Feature design: UI, application, and persistence}
+The Program Manager's Templates screen contains a labeled creation form and the active template library. Participants see the library and Habit selection action, without a creation form. Display the Measurement Unit and inclusive per-entry range on each template. Empty libraries explain that a manager must publish a template; loading and failed reads never appear as an empty successful result. Preserve input on save failure, disable duplicate pending submission, and associate validation feedback with its field.
+
+\code{create\allowbreak{}Template} is a POST TanStack server function under \code{/\allowbreak{}\_\allowbreak{}server\allowbreak{}Fn/\allowbreak{}<generated-\allowbreak{}id>}. Its input is \code{\{name, description, unit, entry\allowbreak{}Minimum, entry\allowbreak{}Maximum\}}. Names are trimmed, nonempty, and at most 120 characters; descriptions are trimmed and at most 500 characters. Units are \code{minutes} or \code{counts}; integer bounds must satisfy 1 <= minimum <= maximum <= 1,440 or 1,000,000 respectively. The server checks the manager's session before writing. Success returns an Activity Template with server-generated ID, version 1, timestamps, and \code{archived\allowbreak{}At:\allowbreak{} null}. Validation throws a safe HTTP 400 TemplateError; anonymous/wrong-role requests receive 401/403 and storage failures receive a generic 503. No caller-selected creator/role is authoritative.
+
+\code{list\allowbreak{}Templates} is a GET server function for either authenticated role. Input \code{\{limit?, cursor?\}} defaults to 50, capped at 200; cursor fields are name, creation timestamp, and ID. Response is \code{\{items, next\allowbreak{}Cursor\}} ordered by that tuple, excluding archived templates. Malformed pagination fails with 400. Generated server-function IDs are build-specific transport details, not stable public REST endpoints.
+
+Migration \code{0002\_\allowbreak{}activity-\allowbreak{}templates.\allowbreak{}sql} creates \code{activity\_\allowbreak{}template} with text ID/name/description/unit, integer entry bounds/version, archive timestamp, and creation/update timestamps. Database checks repeat text/range/unit constraints. Migration \code{0003\_\allowbreak{}habits.\allowbreak{}sql} prevents measurement changes once referenced by any Habit (ADR 0001). There is no deletion operation or template edit/archive UI in F02. F08 adds maintenance under the existing invariant.
+
+
+\subsection{F03 --- Habit setup}
+Status: implemented and integrated into \code{sprint-\allowbreak{}1} through teammate-reviewed PR \#27. Local implementation, automated coverage, and Chromium E2E evidence are documented in Habit setup. Current results and remaining release gates are in the Deliverable 1 evidence ledger.
+
+Sprint 1. FR-04, BR-01--05/07--08/11--12. Depends on F01/F02. Owner A; B reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F03-1 /\allowbreak{} STS-F03-1 & Integration + E2E & A selects the 5--45 minute template, target 60, weekdays Monday--Friday & Habit and initial Goal Revision persist atomically; start date is today's account date; target above entry maximum is accepted \\
+\addlinespace[2pt]
+AC-F03-2 /\allowbreak{} STS-F03-2 & Unit + integration & Submit empty weekdays, fractional/\allowbreak{}below-minimum/\allowbreak{}over-ceiling target, or an archived template & Clear field/\allowbreak{}eligibility failure; no partial Habit/\allowbreak{}revision \\
+\addlinespace[2pt]
+AC-F03-3 /\allowbreak{} STS-F03-3 & Integration & Concurrently create two Habits for A/\allowbreak{}template; repeat with a prior Habit archiving tomorrow and then with it already archived & At most one eligible active Habit exists; pending archive still blocks today; an ended prior period permits a new Habit \\
+\addlinespace[2pt]
+AC-F03-4 /\allowbreak{} STS-F03-4 & Integration & Race template edit/\allowbreak{}archive against Habit creation & Result is serialized: no used template's measurement meaning changes and no new Habit selects an already archived template \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Feature design: UI, application, and persistence}
+Participants select an active template and enter a whole-number Daily Target plus one or more labeled weekdays. Display unit/range, Account Timezone, start date, pending/error feedback, and an existing active Habit when it blocks creation. Targets may exceed the per-entry maximum. All seven selected weekdays display Every day. Successful confirmation remains visible after refreshed server props; errors reference only rendered field descriptions. The form is keyboard usable; managers do not receive this private workspace.
+
+\code{createHabit} is a POST TanStack server function at \code{/\allowbreak{}\_\allowbreak{}server\allowbreak{}Fn/\allowbreak{}<generated-\allowbreak{}id>} accepting \code{\{template\allowbreak{}Id, template\allowbreak{}Version, daily\allowbreak{}Target, weekdays\}}. Daily Target is an integer from the template minimum through its unit ceiling; weekdays are unique integers 1 (Monday) through 7 (Sunday), with a nonempty set. Success returns \code{\{kind:\allowbreak{} "created" | "existing", habit\}} including ID, template, server-owned start date, archive boundary, and initial Goal Revision (\code{effective\allowbreak{}From}, \code{dailyTarget}, \code{weekdays}). HTTP 400 returns \code{\{kind:\allowbreak{} "invalid", message, field\allowbreak{}Errors\}}. The version must match the selected template after the template lock is acquired. Unavailable, archived, or changed templates return HTTP 409 with \code{\{kind:\allowbreak{} "conflict", message, field\allowbreak{}Errors\}}; anonymous/manager calls return 401/403; unexpected storage errors return generic 503. \code{listHabits} is GET with no owner input, returning \code{\{account\allowbreak{}Date, timezone, items\}} filtered to the session owner. Browser-supplied owner/timezone/start date is never authority.
+
+Migration \code{0003\_\allowbreak{}habits.\allowbreak{}sql} adds Habit owner/template FKs, start date, exclusive archive date/creation timestamp, and Goal Revision Habit FK/effective date/target/weekday mask. Goal Revision has a unique Habit/effective date. Template then Participant locks serialize selection and active-period checks; PostgreSQL computes the Account Timezone date after locking. Habit and initial revision commit atomically. A \code{btree\_\allowbreak{}gist} exclusion constraint prevents overlapping owner/template periods, including direct inserts. Reminder settings and Habit concurrency-version fields are later-sprint migrations, not columns claimed present in 0003. Test SQL simulates Habit archival in Sprint 1 coverage. Template maintenance uses the F08 endpoints and the same template lock.
+
+
+\subsection{F04 --- Activity recording and Today}
+Status: implemented and integrated into \code{sprint-\allowbreak{}1} through reviewed PR \#28. Current execution results and remaining release gates are recorded in the Deliverable 1 evidence ledger. The reviewed increment is now released on main through PR \#32; its exact version and known verification gaps are recorded in Part F.
+
+Sprint 1. FR-05, BR-01/03--09/13, NFR-02/04. Depends on F03. Owner B; A reviews. Today is the first complete participant journey.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F04-1 /\allowbreak{} STS-F04-1 & Integration + E2E & For target 60, record two deliberate 25-minute entries, reload, then add 25 more & Totals are 50 then 75; actual progress is 125\%, fill stops at 100\%; entries remain individually visible \\
+\addlinespace[2pt]
+AC-F04-2 /\allowbreak{} STS-F04-2 & Integration & Retry one save concurrently with the same request key/\allowbreak{}payload; reuse its key with a different amount & Only one entry is created; changed-payload reuse returns conflict; separate deliberate keys still create separate entries \\
+\addlinespace[2pt]
+AC-F04-3 /\allowbreak{} STS-F04-3 & Unit + integration & Around account midnight, test today$-$6, today$-$7, tomorrow, pre-start, off-schedule, and another device timezone & Only eligible account dates are writable; off-schedule activity is retained without completion credit; device timezone has no effect \\
+\addlinespace[2pt]
+AC-F04-4 /\allowbreak{} STS-F04-4 & Integration & Start at 1,430 minutes and race two +10 writes; exercise count ceiling, zero, fractions, and range violations & No total exceeds its unit ceiling; exactly one +10 succeeds; rejected operations leave no partial record/\allowbreak{}receipt \\
+\addlinespace[2pt]
+AC-F04-5 /\allowbreak{} STS-F04-5 & E2E & Lose a save response and retry; simulate backend failure; inspect empty state and reload & Safe retry cannot duplicate activity; failure is never labeled saved; empty state directs to Habit setup \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Feature design: UI and application contract}
+Today is Participant-only. Show the Account Timezone/date, scheduled Habits with Daily Total/target, numeric percentage and capped progress fill, a separate unscheduled section, and individually visible entries. No active Habits directs the participant to the template library. Each Habit has an entry form with amount, eligible activity date, template range, and save status. Pending writes disable submission. An uncertain response keeps its payload/request key across closing/reopening and Habit switching; Retry save resends that request. Only a confirmed created/replayed response is labeled saved. A changed payload receives a new request key. Reload retrieves authoritative persisted totals.
+
+\code{getToday} is a GET TanStack server function under \code{/\allowbreak{}\_\allowbreak{}server\allowbreak{}Fn/\allowbreak{}<generated-\allowbreak{}id>} with no caller identity/date input. It returns \code{\{account\allowbreak{}Date, timezone, scheduled, unscheduled\}}. Each item contains the owned Habit/template/current Goal Revision, progress, today's individual entries, and writable date bounds. Only a validated Participant session may read it.
+
+\code{createEntry} is a POST server function with \code{\{habit\allowbreak{}Id, activity\allowbreak{}Date, amount, request\allowbreak{}Key\}}; IDs are nonempty and bounded, request keys are at most 128 characters, activityDate is a real ISO calendar date, and amount is a safe integer within the template's inclusive bounds. The server derives owner and today's date from the session and stored Account Timezone. Eligible dates intersect today minus six through today with the Habit's tracking period. Unscheduled dates are writable without completion credit.
+
+Success is \code{\{kind:\allowbreak{} "created" | "replayed", entry, daily\allowbreak{}Total\}}. HTTP 400 returns \code{\{kind:\allowbreak{} "invalid", message, field\allowbreak{}Errors\}}; 409 returns \code{\{kind:\allowbreak{} "conflict", message, field\allowbreak{}Errors\}} for changed-payload replay/ceiling conflict. Anonymous/wrong-role requests receive 401/403. Missing and another owner's Habit both receive 404 before receipt lookup. Unexpected errors return generic 503. Domain errors survive TanStack serialization as typed response data. No new public REST API is introduced.
+
+\subsubsection{Feature design: transaction and database}
+Migration \code{0004\_\allowbreak{}activity-\allowbreak{}entries.\allowbreak{}sql} adds \code{activity\_\allowbreak{}entry} (ID, Habit FK, explicit activity date, amount, version, timestamps) and \code{mutation\_\allowbreak{}receipt} (actor FK, request key, operation, payload fingerprint, entry/outcome reference), with unique actor/request key and Habit/date indexing. Source entries determine totals; no separately mutable progress counter exists.
+
+Authenticate, lock the Participant row then the Habit row, verify ownership, and only then check actor-scoped receipts. Identical retries replay the stored result; a changed payload conflicts. Validate account date, tracking period, template bounds, and accumulated unit ceiling inside the transaction. Insert entry and receipt atomically. A PostgreSQL trigger repeats persistence invariants for direct writes. Concurrent writes serialize so a 1,430-minute total accepts exactly one of two +10 attempts. Rejections leave neither an entry nor a receipt. Correction/delete APIs belong to F06; receipt retention is already designed to prevent future resurrection.
+
+
+\subsection{F05 --- Reproducible persistence and delivery}
+Status: accepted contract baseline following Q25. The CI portion is implemented, and AC-F05-2 / STS-F05-2 required-check blocking is verified through an actual deliberately failed check; see CI evidence. Production image creation, isolated image verification, and a gated OIDC release workflow are implemented; see deployment preparation and evidence. Lab 5 releases use the resources assigned by the Student Cloud Portal. Live deployment and operational verification remain incomplete pending the Portal setup and release checks in the runbook. Local image proof does not establish release acceptance.
+
+Sprint 1 and Lab 5, with Lab 5 submission extended to \textbf{November 22, 2026}, as confirmed by the user on November 15. Deliverable 1 remains due November 15; F05 acceptance criteria remain unchanged. FR-12, NFR-06--08. Infrastructure work begins alongside F01; release acceptance depends on F01--F04. Owner B for deployment, A for migrations/verification; each reviews the other's work.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F05-1 /\allowbreak{} STS-F05-1 & System & Teammate follows clean README setup, migration, synthetic account seed, build, and tests & Working local critical journey with real PostgreSQL; repeat setup preserves existing records; secrets absent from Git/\allowbreak{}output \\
+\addlinespace[2pt]
+AC-F05-2 /\allowbreak{} STS-F05-2 & CI/\allowbreak{}system & Open temporary branch with a deliberate required-check failure; attempt integration & Required check fails and blocks integration/\allowbreak{}release; preserve actual run evidence before removing the deliberate failure \\
+\addlinespace[2pt]
+AC-F05-3 /\allowbreak{} STS-F05-3 & Deployment/\allowbreak{}E2E & Release reviewed main image to GCP, record IDs/\allowbreak{}amounts, restart/\allowbreak{}redeploy the app, retrieve them & Durable records survive; deployed commit/\allowbreak{}image matches release evidence; backup configuration is recorded \\
+\addlinespace[2pt]
+AC-F05-4 /\allowbreak{} STS-F05-4 & Operational review & Confirm the team assignment, access, Portal limits and retention with the TA. Review secret bindings, IAM, the migration job and rollback & Assigned resources with sufficient availability for grading, scoped identities, one controlled migration runner and documented recovery path \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Checkpoint boundary and design}
+For Project Deliverable 1, establish local durable PostgreSQL, explicit repeatable migrations, private synthetic provisioning, documented build/test commands, and a reviewed increment on main. Completed Docker, CI/CD, and GCP deployment are assessed separately in Lab 5 by the course reference. AC-F05-3/4 remain visible as Lab 5 obligations; the local PDF must not claim they passed. Existing CI evidence may be included without making cloud deployment a prerequisite invented for this checkpoint.
+
+No new product UI or public API is required. README is the operator interface: install pinned tools, configure ignored environment variables, start Compose, migrate, provision accounts, run/build/test. Migrations preserve existing source records; account reruns preserve passwords and identities. Application storage remains in PostgreSQL's named volume across app/container restarts. Synthetic passwords live outside Git/PDF in a private local file. Future packaging uses a stateless Cloud Run image and external Cloud SQL, controlled migrations, managed secrets, and compatible application rollback as designed in the SDS.
+
+STS-F05-1 requires a real teammate's clean setup and acceptance. Automated operator/integration tests are supporting evidence, not a substitute for that human result. STS-F05-2's failed-check blocking evidence already exists in PR \#25. Current local command results and remaining main-release/human gates are recorded in the Deliverable 1 evidence ledger.
+
+
+\subsection{F06 --- History and corrections}
+Implemented and verified locally. Sprint integration and release acceptance are pending.
+
+Sprint 2. FR-06, BR-01/03--09/13, NFR-02. Depends on F04. Owner A; B reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F06-1 /\allowbreak{} STS-F06-1 & Integration + E2E & View mixed scheduled/\allowbreak{}off-schedule history, edit an eligible amount/\allowbreak{}date, delete an eligible entry & Dated history and affected totals update correctly; changed dates validate both source/\allowbreak{}destination; old records display read-only \\
+\addlinespace[2pt]
+AC-F06-2 /\allowbreak{} STS-F06-2 & Integration & Edit yesterday at the window edge, advance account date, retry; attempt correction of a now-ineligible source or destination & Seven-date rule is enforced at mutation time; no partial move or lost record \\
+\addlinespace[2pt]
+AC-F06-3 /\allowbreak{} STS-F06-3 & Integration & Two tabs edit the same version; retry a prior create after its entry was deleted & One stale edit conflicts; deleted entry is not resurrected; privacy checks precede any replay \\
+\addlinespace[2pt]
+AC-F06-4 /\allowbreak{} STS-F06-4 & Unit + integration & Correct a completed date to below target and restore it & Completion and dependent derived results change consistently; later Streak/\allowbreak{}report tests reuse this scenario \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+The PostgreSQL tests exercise both dates of a move, daily ceilings, completion recalculation, archived Habits, and receipt replay after deletion. The Chromium tests exercise private history, a stale edit and deletion across two tabs, a lost deletion response, and an open correction crossing Account Timezone midnight. PostgreSQL integration tests \textperiodcentered{} Chromium tests
+
+
+\subsection{F07 --- Goal and schedule revisions}
+Status: accepted contract baseline following Q25. See the F07 verification ledger for local execution and outstanding release checks.
+
+Sprint 2. FR-07, BR-03--05/10/13. Depends on F03/F06. Owner B; A reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F07-1 /\allowbreak{} STS-F07-1 & Integration + E2E & Yesterday's target was 60 and actual 40; lower target to 30 today & Yesterday remains incomplete; today retains its original target; new target applies tomorrow \\
+\addlinespace[2pt]
+AC-F07-2 /\allowbreak{} STS-F07-2 & Integration & Change tomorrow's weekdays/\allowbreak{}target twice today; race stale edits; cross midnight & One coherent pending revision remains; stale edit conflicts; newly effective revision is no longer retroactively replaceable \\
+\addlinespace[2pt]
+AC-F07-3 /\allowbreak{} STS-F07-3 & Unit + integration & Evaluate dates around a schedule change, including a formerly unscheduled weekday & Each date uses its applicable revision; no past obligation or completion is invented \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+
+\subsection{F08 --- Template and Habit lifecycle}
+Status: accepted contract baseline following Q25. Issue \href{https://github.com/thrxpt/habitarc/issues/12}{\#12} covers Activity Template maintenance and retirement (AC-F08-1 and AC-F08-2).
+
+Sprint 2. FR-08, BR-08/11--12. Depends on F02/F03/F07. Owner A; B reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F08-1 /\allowbreak{} STS-F08-1 & Integration + E2E & M edits an unused template, creates a Habit from it, then attempts a unit/\allowbreak{}bounds edit and a name edit & Unused measurement edit is validated; used measurement edit fails; descriptive edit succeeds without changing historical amounts \\
+\addlinespace[2pt]
+AC-F08-2 /\allowbreak{} STS-F08-2 & Integration & Archive template used by A; try creating a new Habit and logging against A's existing Habit & New selection fails; existing Habit continues normally \\
+\addlinespace[2pt]
+AC-F08-3 /\allowbreak{} STS-F08-3 & Integration + E2E & A archives a Habit today, records today, advances to tomorrow, corrects an eligible earlier entry, and starts anew & Today remains an obligation; post-archive dates reject activity; history/\allowbreak{}corrections survive; new Habit has separate history and no inherited Streak \\
+\addlinespace[2pt]
+AC-F08-4 /\allowbreak{} STS-F08-4 & Integration & Attempt archive as B, reactivate/\allowbreak{}delete history, or revise a pending-archive Habit for tomorrow & Unauthorized/\allowbreak{}unsupported transitions fail; pending goal rules cannot extend the archived tracking period \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Activity Template maintenance}
+Program Managers can edit published templates or confirm permanent archival. The manager library includes a measurement-lock flag derived from whether any Habit references the template. The edit form keeps fixed measurement fields read-only and accepts name and description corrections. Both roles' libraries list published templates. If a refreshed library changes or removes the selected template, the Habit form closes and the Participant is prompted to choose again. A stale submission receives HTTP 409 and refreshes the library.
+
+\code{update\allowbreak{}Template} takes a template ID, the displayed version, and the same fields and validation as \code{create\allowbreak{}Template}. \code{archive\allowbreak{}Template} takes the ID and displayed version. Both POST server functions authorize the Program Manager from the session. HTTP 400 carries field validation and HTTP 409 carries stale, unavailable, or frozen-template feedback. Each successful write increments the version and updates the timestamp. The archive also sets the archive timestamp.
+
+Maintenance and Habit creation acquire the same PostgreSQL row lock. Maintenance checks for any referencing Habit after taking the lock. Habit creation checks the selected version after taking the lock, so a pending request cannot use newly edited measurements. The existing database trigger protects fixed measurements, and existing Habits continue to read their template and validate Activity Entries against the same unit and bounds.
+
+\subsubsection{\texorpdfstring{Issue \#12 verification ledger}{Issue \#12 verification ledger}}
+Local verification passed on disposable PostgreSQL and Chromium. The full Vitest suite passed 107 tests in 11 files, and Playwright passed eight Chromium tests. \code{vp check}, \code{vp run typecheck}, and \code{vp run build} passed.
+
+{
+\setlength{\tabcolsep}{3pt}
+\fontsize{6.2}{7.5}\selectfont
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{16.7mm} >{\RaggedRight\arraybackslash}p{19.9mm} >{\RaggedRight\arraybackslash}p{39.7mm} >{\RaggedRight\arraybackslash}p{18.3mm} >{\RaggedRight\arraybackslash}p{13.5mm} >{\RaggedRight\arraybackslash}p{21.4mm} >{\RaggedRight\arraybackslash}p{17.5mm} >{\RaggedRight\arraybackslash}p{11.9mm}}
+\toprule
+\textbf{Require\-ment} & \textbf{Feature /\allowbreak{} AC /\allowbreak{} STS} & \textbf{Actual test} & \textbf{Status} & \textbf{Commit} & \textbf{Evidence} & \textbf{Tester} & \textbf{Date} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Require\-ment} & \textbf{Feature /\allowbreak{} AC /\allowbreak{} STS} & \textbf{Actual test} & \textbf{Status} & \textbf{Commit} & \textbf{Evidence} & \textbf{Tester} & \textbf{Date} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{8}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+FR-08, BR-12 & F08 /\allowbreak{} AC-F08-1 /\allowbreak{} STS-F08-1 & Invalid unused bounds and used measurement edits fail. Descriptive edits persist. Lock races and refreshed selections require the Participant to use the current definition. Management rejects anonymous and Participant calls. & PASS & \code{871a352} & Template HTTP, Habit races, Refreshed form, Chromium & Codex & 2026-11-20 \\
+\addlinespace[2pt]
+FR-08, BR-08, BR-12 & F08 /\allowbreak{} AC-F08-2 /\allowbreak{} STS-F08-2 & The archived template disappears on reload and rejects new Habits. An existing Habit retains its original 25-minute entry, rejects 31 minutes, and accepts a 30-minute entry. & PASS & \code{871a352} & PostgreSQL integration, Chromium & Codex & 2026-11-20 \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+Teammate review, sprint integration, deployed verification, and independent acceptance remain pending.
+
+
+\subsection{F09 --- Streaks}
+Status: accepted contract baseline following Q25. Implementation and all verification are PLANNED.
+
+Sprint 2. FR-09, BR-05/09--11/14. Depends on F06--F08. Owner B; A reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F09-1 /\allowbreak{} STS-F09-1 & Unit & Weekday Habit completes Friday and Monday; weekend has activity & Streak reaches two; weekend activity does not increment or interrupt it \\
+\addlinespace[2pt]
+AC-F09-2 /\allowbreak{} STS-F09-2 & Unit + integration & Monday remains incomplete while an earlier Streak exists; cross Monday's account midnight, then correct Monday within its window & Streak survives unfinished today, breaks after it ends, and recalculates after valid correction \\
+\addlinespace[2pt]
+AC-F09-3 /\allowbreak{} STS-F09-3 & Unit + E2E & Change future Schedule, archive, then create a new Habit from the same template & Historic Streak uses historical obligations; archived current Streak is not applicable; longest remains; new Habit begins independently \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+
+\subsection{F10 --- In-app Reminders}
+Status: accepted contract baseline following Q25. Implementation and all verification are PLANNED.
+
+Sprint 2. FR-10, BR-05/07/11/15. Depends on F04/F07/F08. Owner A; B reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F10-1 /\allowbreak{} STS-F10-1 & Unit + E2E & Set reminder to 18:00; view app before/\allowbreak{}after 18:00 on a scheduled incomplete date & Due indicator appears only when eligible; local time is explicit; app refreshes/\allowbreak{}re-evaluates while open and on focus \\
+\addlinespace[2pt]
+AC-F10-2 /\allowbreak{} STS-F10-2 & Unit & Complete target, switch to unscheduled/\allowbreak{}archived date, disable reminder, or test DST transition & Indicator clears/\allowbreak{}is absent as appropriate; no duplicate notification or background delivery is claimed \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+
+\subsection{F11 --- Progress summaries}
+Participants open progress reports from \textbf{Your Habits} or \textbf{History}. Each report covers one Habit and shows Lifetime Streaks separately from the selected period.
+
+F11 passed local verification on November 29, 2026. Sprint 3 integration and independent acceptance remain pending.
+
+Sprint 3. FR-11, BR-09--10/13--14/16--17, NFR-03--05. Depends on F06--F09. Owner B; A reviews.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F11-1 /\allowbreak{} STS-F11-1 & Unit + integration + E2E & In a completed seven-date window, five scheduled dates contain three completions and two misses; add off-schedule activity and today's entry & Completion Rate is 3/\allowbreak{}5 = 60\%; activity totals include eligible off-schedule amounts; today is separate; period labels are unambiguous \\
+\addlinespace[2pt]
+AC-F11-2 /\allowbreak{} STS-F11-2 & Unit & Choose 30 dates, a newly created Habit, an archived Habit, zero scheduled dates, and historical goal changes & Only active-period dates/\allowbreak{}appropriate revisions count; empty denominator shows ``Not scheduled''; no combined unrelated activity total \\
+\addlinespace[2pt]
+AC-F11-3 /\allowbreak{} STS-F11-3 & Integration + E2E & Correct an eligible past entry, refresh report, navigate by keyboard and screen-reader-friendly text & Figures update from the same source rules as history; charts have usable textual equivalents and labels \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{Local verification}
+On implementation commit \code{f23deb1}, \code{vp test -\allowbreak{}-\allowbreak{}run -\allowbreak{}-\allowbreak{}pass\allowbreak{}With\allowbreak{}No\allowbreak{}Tests=false} passed 140 tests with PostgreSQL 17. \code{vp run test:\allowbreak{}e2e} passed all 12 Chromium tests. Formatting, lint, type checking, migration checks, and the production build also passed.
+
+{
+\setlength{\tabcolsep}{3pt}
+\fontsize{6.2}{7.5}\selectfont
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{16.7mm} >{\RaggedRight\arraybackslash}p{19.9mm} >{\RaggedRight\arraybackslash}p{39.7mm} >{\RaggedRight\arraybackslash}p{18.3mm} >{\RaggedRight\arraybackslash}p{13.5mm} >{\RaggedRight\arraybackslash}p{21.4mm} >{\RaggedRight\arraybackslash}p{17.5mm} >{\RaggedRight\arraybackslash}p{11.9mm}}
+\toprule
+\textbf{Require\-ment} & \textbf{Feature, AC, and STS} & \textbf{Behavior exercised} & \textbf{Status} & \textbf{Commit} & \textbf{Evidence} & \textbf{Tester} & \textbf{Date} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Require\-ment} & \textbf{Feature, AC, and STS} & \textbf{Behavior exercised} & \textbf{Status} & \textbf{Commit} & \textbf{Evidence} & \textbf{Tester} & \textbf{Date} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{8}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+FR-11, BR-09, BR-16 & F11, AC-F11-1, STS-F11-1 & Three of five scheduled dates yield 60\%. Off-schedule amounts count toward the total. The window ends yesterday. & PASS & \code{f23deb1} & Unit test, PostgreSQL integration, Chromium & Codex & 2026-11-29 \\
+\addlinespace[2pt]
+FR-11, BR-10, BR-11, BR-17 & F11, AC-F11-2, STS-F11-2 & The seven- and thirty-date windows respect start dates, archives, and Goal Revisions. Empty periods show ``Not scheduled.'' & PASS & \code{f23deb1} & Unit tests, Chromium & Codex & 2026-11-29 \\
+\addlinespace[2pt]
+FR-11, NFR-01, NFR-03 & F11, AC-F11-3, STS-F11-3 & History corrections update reports. Keyboard filters distinguish Habits and periods. Table text exposes daily amounts and completion. Report requests enforce sign-in and the Participant role even when no Habit is selected. & PASS & \code{f23deb1} & PostgreSQL integration, Habit filter, Chromium & Codex & 2026-11-29 \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+The November 25 progress checkpoint remains unverified.
+
+
+\subsection{F12 --- Final quality and assessed handoff}
+Immutable assessed release \code{v1.\allowbreak{}0.\allowbreak{}0} (commit \code{dbc97d778b81\allowbreak{}06a879085287\allowbreak{}1b17600f716f\allowbreak{}a9d5} / \code{dbc97d7}, PR \href{https://github.com/thrxpt/habitarc/pull/58}{\#58}) is merged on \code{main}, passed \code{CI /\allowbreak{} Validate} (\href{https://github.com/thrxpt/habitarc/actions/runs/48779431134}{run 48779431134}), and deployed via \code{Deploy demo} (\href{https://github.com/thrxpt/habitarc/actions/runs/48829592525}{run 48829592525}) to Cloud Run revision \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}. Local AC-F12-1 verification ran at \code{f9cb84bb1188\allowbreak{}de54e69e0e6c\allowbreak{}5c0d23e0db46\allowbreak{}419f} (\code{f9cb84b}), and the local isolated PostgreSQL 16 backup/recovery drill plus read-only Cloud SQL audit for AC-F12-2 (\href{https://github.com/thrxpt/habitarc/issues/19}{\#19}) ran at \code{cf57e63539f2\allowbreak{}ec645810ec6d\allowbreak{}c0aa47488055\allowbreak{}0507} (\code{cf57e63}), both with zero application source, schema, deployment-script, or Dockerfile changes relative to \code{dbc97d7}. Independent final partner UAT (\code{AC-\allowbreak{}F12-\allowbreak{}3}) passed \code{10/\allowbreak{}10} items with \code{0} defects and status \code{Accepted} on \code{2026-\allowbreak{}12-\allowbreak{}12} (BunnyFit: Nakagamon Saengdara and Onsinee Chotchuangsakulchai); manual macOS \code{27.\allowbreak{}2.\allowbreak{}1} VoiceOver verification on Google Chrome \code{159.\allowbreak{}0.\allowbreak{}8154.\allowbreak{}59} (\code{NFR-\allowbreak{}03} / \code{AC-\allowbreak{}F12-\allowbreak{}1}, \code{2026-\allowbreak{}12-\allowbreak{}14}), Chanya's independent clean local \code{v1.\allowbreak{}0.\allowbreak{}0} README setup (\code{AC-\allowbreak{}F05-\allowbreak{}1} / \code{NFR-\allowbreak{}07}, \code{2026-\allowbreak{}12-\allowbreak{}14}), and the unlisted Part E demonstration video \code{Demo Habitarc} (\code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}youtu.\allowbreak{}be/\allowbreak{}p8Y04r2ct\allowbreak{}GM}, \code{05:\allowbreak{}17}) are also completed. The sole remaining externally blocked gate in F12 (\code{AC-\allowbreak{}F12-\allowbreak{}2} / \href{https://github.com/thrxpt/habitarc/issues/19}{\#19}) is live Cloud SQL backup-list/restore (\code{NFR-\allowbreak{}06}: student IAM \code{403} on \code{gcloud sql backups list} and newest \code{BACKUP\_\allowbreak{}VOLUME} \code{2026-\allowbreak{}12-\allowbreak{}04}; \code{sd31d6c61-\allowbreak{}pg} itself operates normally on demand and was verified \code{RUNNABLE} with live HTTPS \code{200}/\code{401}/\code{403}/\code{404} checks on \code{2026-\allowbreak{}12-\allowbreak{}14}, paused only when idle to save cost).
+
+Sprint 3. FR-12, NFR-01--08. Depends on all required features plus independent UAT and the separate maintenance exercise. Owner A leads final QA/evidence; B leads release packaging; both present together.
+
+Read the SRS, System-Level SDS, feature inventory, traceability matrix, sprint plan, and shared verification and Definition of Done.
+
+\subsubsection{Acceptance criteria and Software Test Specification}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{21.9mm} >{\RaggedRight\arraybackslash}p{57.3mm} >{\RaggedRight\arraybackslash}p{60.6mm}}
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{AC /\allowbreak{} planned STS} & \textbf{Level} & \textbf{Setup and action} & \textbf{Required outcome} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+AC-F12-1 /\allowbreak{} STS-F12-1 & System + accessibility + performance & Run final-commit regression, access matrix, viewport/\allowbreak{}keyboard/\allowbreak{}zoom checks, automated accessibility, and the specified load workload & Compare actual counts/\allowbreak{}measurements to every NFR target; no required skipped test or undisclosed incomplete feature \\
+\addlinespace[2pt]
+AC-F12-2 /\allowbreak{} STS-F12-2 & Recovery/\allowbreak{}system & Restore a recent backup to isolated storage, time it, verify sample IDs/\allowbreak{}amounts and auth/\allowbreak{}account setup & Restore within NFR-06 target; assessed database untouched; recovery point and restoration duration recorded \\
+\addlinespace[2pt]
+AC-F12-3 /\allowbreak{} STS-F12-3 & Independent acceptance & Partner team executes at least normal, boundary, role/\allowbreak{}ownership, and history/\allowbreak{}persistence cases; re-test accepted fixes and maintenance impacts & Named independent testers, expected/\allowbreak{}actual outcomes, defect links, and fixed/\allowbreak{}re-tested release IDs; developer self-checks do not substitute \\
+\addlinespace[2pt]
+AC-F12-4 /\allowbreak{} STS-F12-4 & Release/\allowbreak{}evidence review & Review final traceability/\allowbreak{}DoD, deploy immutable accepted release, inspect PDF and $\le$4-minute video access & All baseline features accounted for; final evidence matches deployed commit; both students present together; no credentials exposed; access retained through grading \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{\texorpdfstring{Issue \#18 integrated verification}{Issue \#18 integrated verification}}
+Issue \href{https://github.com/thrxpt/habitarc/issues/18}{\#18} ran on commit \code{f9cb84bb1188\allowbreak{}de54e69e0e6c\allowbreak{}5c0d23e0db46\allowbreak{}419f} (\code{f9cb84b}) on \code{2026-\allowbreak{}12-\allowbreak{}10}. The test environment ran PostgreSQL \code{17.\allowbreak{}10} (\code{postgres:\allowbreak{}17-\allowbreak{}alpine}), Node.js \code{v26.\allowbreak{}13.\allowbreak{}1}, Bun \code{1.\allowbreak{}4.\allowbreak{}4}, Vite+ \code{v1.\allowbreak{}6.\allowbreak{}0} (Vitest \code{v5.\allowbreak{}1.\allowbreak{}0}, Oxfmt \code{v0.\allowbreak{}78.\allowbreak{}0}, Oxlint \code{v1.\allowbreak{}93.\allowbreak{}0}), Playwright Chromium (\code{1.\allowbreak{}65.\allowbreak{}1}), and \code{@axe-\allowbreak{}core/\allowbreak{}playwright} (\code{\textasciicircum{}4.\allowbreak{}14.\allowbreak{}1}).
+
+\paragraph*{Suite runs on the tested commit}
+A grep scan across \code{tests/\allowbreak{}}, \code{e2e/\allowbreak{}}, \code{release-\allowbreak{}tests/\allowbreak{}}, and \code{deploy/\allowbreak{}tests/\allowbreak{}} for \code{.\allowbreak{}skip}, \code{.\allowbreak{}only}, \code{.\allowbreak{}todo}, \code{.\allowbreak{}fixme}, \code{xit(}, \code{xtest(}, \code{describe.\allowbreak{}skip}, and \code{test.\allowbreak{}skip} returned \code{0} matches.
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{28.6mm} >{\RaggedRight\arraybackslash}p{55.6mm} >{\RaggedRight\arraybackslash}p{16.8mm} >{\RaggedRight\arraybackslash}p{67.4mm}}
+\toprule
+\textbf{Check} & \textbf{Command} & \textbf{Result} & \textbf{Details} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Check} & \textbf{Command} & \textbf{Result} & \textbf{Details} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Format and lint & \code{vp check} & PASS & 159 files formatted, 0 errors or warnings across 93 files \\
+\addlinespace[2pt]
+TypeScript & \code{vp run typecheck} & PASS & \code{tsc -\allowbreak{}-\allowbreak{}noEmit} exited 0 \\
+\addlinespace[2pt]
+Database schema & \code{vp exec drizzle-\allowbreak{}kit check} & PASS & Migrations match \code{src/\allowbreak{}server/\allowbreak{}schema.\allowbreak{}ts} \\
+\addlinespace[2pt]
+Deploy scripts and smoke suite & \code{bash -\allowbreak{}n deploy/\allowbreak{}deploy.\allowbreak{}sh deploy/\allowbreak{}release.\allowbreak{}sh \&\& bash deploy/\allowbreak{}tests/\allowbreak{}test-\allowbreak{}release.\allowbreak{}sh \&\& python3 -\allowbreak{}m unittest discover -\allowbreak{}s deploy/\allowbreak{}tests -\allowbreak{}p 'test\_\allowbreak{}smoke.\allowbreak{}py'} & PASS & Portal checks passed and 10 Python unit tests ran in 0.\allowbreak{}534 s (mock unauthenticated path logs \code{SKIP login:\allowbreak{} optional smoke credentials not configured}) \\
+\addlinespace[2pt]
+Unit, UI, and integration tests & \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL=postgresql:\allowbreak{}/\allowbreak{}/\allowbreak{}postgres@127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:\allowbreak{}55432/\allowbreak{}habitarc\_\allowbreak{}auth\_\allowbreak{}test vp test -\allowbreak{}-\allowbreak{}run -\allowbreak{}-\allowbreak{}pass\allowbreak{}With\allowbreak{}No\allowbreak{}Tests=false} & PASS & 17 files, 146 tests passed, 0 failed, 0 skipped in 11.\allowbreak{}09 s \\
+\addlinespace[2pt]
+End-to-end and accessibility suite & \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL=postgresql:\allowbreak{}/\allowbreak{}/\allowbreak{}postgres@127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:\allowbreak{}55432/\allowbreak{}habitarc\_\allowbreak{}auth\_\allowbreak{}test vp run test:\allowbreak{}e2e} & PASS & 13 tests passed across 1 worker in 37.\allowbreak{}8 s against \code{vp dev} (\code{e2e/\allowbreak{}server.\allowbreak{}ts}) \\
+\addlinespace[2pt]
+Production build and Docker boot & \code{vp run build \&\& docker build -\allowbreak{}-\allowbreak{}build-\allowbreak{}arg REVISION="\$(git rev-\allowbreak{}parse HEAD)" -\allowbreak{}-\allowbreak{}tag habitarc:\allowbreak{}verify .\allowbreak{} \&\& vp run test:\allowbreak{}image} & PASS & Client built in 305 ms, server built in 163 ms, and \code{release-\allowbreak{}tests/\allowbreak{}image.\allowbreak{}test.\allowbreak{}ts} passed (1 file, 1 test in 6.\allowbreak{}08 s) \\
+\addlinespace[2pt]
+Production access and load run & \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL=postgresql:\allowbreak{}/\allowbreak{}/\allowbreak{}postgres@127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:\allowbreak{}55432/\allowbreak{}habitarc\_\allowbreak{}auth\_\allowbreak{}test vp run verify:\allowbreak{}performance} & PASS & 53 access checks passed, 52,141 warm requests in 300 s, 0 unexpected errors, read p95 15.\allowbreak{}16 ms, write p95 12.\allowbreak{}18 ms \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+The 17 Vitest suites covered \code{tests/\allowbreak{}access-\allowbreak{}matrix.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} (1), \code{tests/\allowbreak{}account-\allowbreak{}date-\allowbreak{}refresh.\allowbreak{}test.\allowbreak{}tsx} (1), \code{tests/\allowbreak{}account-\allowbreak{}screen.\allowbreak{}test.\allowbreak{}tsx} (8), \code{tests/\allowbreak{}auth.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} (18), \code{tests/\allowbreak{}entries.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} (23), \code{tests/\allowbreak{}entries.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts} (9), \code{tests/\allowbreak{}habits.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} (30), \code{tests/\allowbreak{}operator-\allowbreak{}error.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts} (3), \code{tests/\allowbreak{}performance-\allowbreak{}metrics.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts} (4), \code{tests/\allowbreak{}reports.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts} (3), \code{tests/\allowbreak{}templates.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} (5), \code{tests/\allowbreak{}templates.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts} (4), \code{tests/\allowbreak{}tracking.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts} (5), \code{tests/\allowbreak{}workspace-\allowbreak{}habits.\allowbreak{}test.\allowbreak{}tsx} (18), \code{tests/\allowbreak{}workspace-\allowbreak{}report.\allowbreak{}test.\allowbreak{}tsx} (1), \code{tests/\allowbreak{}workspace-\allowbreak{}templates.\allowbreak{}test.\allowbreak{}tsx} (7), and \code{tests/\allowbreak{}workspace-\allowbreak{}today.\allowbreak{}test.\allowbreak{}tsx} (6).
+
+\paragraph*{Access and session matrix}
+The HTTP matrix in \code{tests/\allowbreak{}access-\allowbreak{}matrix.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} tested all 18 exported server functions in \code{src/\allowbreak{}server/\allowbreak{}functions.\allowbreak{}ts} (\code{getIdentity}, \code{getWorkspace\allowbreak{}}, \code{list\allowbreak{}Templates}, \code{create\allowbreak{}Template}, \code{update\allowbreak{}Template}, \code{archive\allowbreak{}Template}, \code{listHabits}, \code{createHabit}, \code{reviseGoal}, \code{archiveHabit\allowbreak{}}, \code{setReminder}, \code{getToday}, \code{get\allowbreak{}Tracking\allowbreak{}Workspace}, \code{getHistory}, \code{getReport}, \code{createEntry}, \code{updateEntry}, and \code{deleteEntry}), the SSR routes (\code{/\allowbreak{}}, \code{/\allowbreak{}habits/\allowbreak{}\$habit\allowbreak{}Id/\allowbreak{}history}, and \code{/\allowbreak{}reports}), and \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}*} against an isolated PostgreSQL database and live \code{vp dev} server.
+
+Those \code{vp dev} checks verified anonymous calls, wrong-role calls, cross-Participant \code{habitId} and \code{entryId} requests, spoofed \code{participant\allowbreak{}Id} payloads, missing or foreign \code{origin} headers, \code{sec-\allowbreak{}fetch-\allowbreak{}site:\allowbreak{} cross-\allowbreak{}site}, \code{GET}-to-\code{POST} method mismatches on server functions, \code{POST /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}get-\allowbreak{}session}, cross-origin \code{sign-\allowbreak{}in/\allowbreak{}email}, revoked sessions for both roles, disabled Better Auth paths (\code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}sign-\allowbreak{}up/\allowbreak{}email}, \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}forget-\allowbreak{}password}, \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}request-\allowbreak{}password-\allowbreak{}reset}, \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}change-\allowbreak{}password}, \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}update-\allowbreak{}user}, and \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}delete-\allowbreak{}user}), security headers (\code{cache-\allowbreak{}control:\allowbreak{} no-\allowbreak{}store} and \code{x-\allowbreak{}content-\allowbreak{}type-\allowbreak{}options:\allowbreak{} nosniff}), untouched database rows after unauthorized mutations, and HTTP \code{429} throttling after 10 bad sign-in attempts.
+
+Inside \code{scripts/\allowbreak{}verify-\allowbreak{}performance.\allowbreak{}ts}, \code{verify\allowbreak{}Production\allowbreak{}Access\allowbreak{}Matrix} executed 53 HTTP checks against the compiled \code{NODE\_\allowbreak{}ENV=production} \code{dist/\allowbreak{}server/\allowbreak{}server.\allowbreak{}js} server using its compiled Seroval \code{\_\allowbreak{}serverFn} IDs. Those production checks verified anonymous \code{getIdentity} returning \code{null}, all 17 protected server functions anonymously (\code{401}), all 4 Program Manager checks as Participant (\code{403}), all 13 Participant checks as Program Manager (\code{403}, with \code{list\allowbreak{}Templates} intentionally permitted for Participants), 8 cross-Participant requests (\code{404}), missing origin, foreign origin, and \code{sec-\allowbreak{}fetch-\allowbreak{}site:\allowbreak{} cross-\allowbreak{}site} (\code{403}), \code{no-\allowbreak{}store} and \code{nosniff} response headers on all 45 matrix calls, 4 SSR route checks (\code{401}, \code{401}, \code{403}, and \code{404}), disabled \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}sign-\allowbreak{}up/\allowbreak{}email} (\code{404}), revoked sign-out session (\code{401}), and HTTP \code{429} sign-in throttling on the 11th bad attempt. \code{GET}-to-\code{POST} method mismatches, additional disabled Better Auth routes, cross-origin \code{sign-\allowbreak{}in/\allowbreak{}email}, \code{POST /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}get-\allowbreak{}session}, and SQL row-invariance assertions run only in \code{tests/\allowbreak{}access-\allowbreak{}matrix.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts} against \code{vp dev}. Live Cloud Run IAP and HTTPS ingress checks waited on deployment review during \code{\#18} (live HTTPS \code{200}/\code{401}/\code{403}/\code{404} and security-header checks subsequently passed on \code{v1.\allowbreak{}0.\allowbreak{}0} / \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq} on \code{2026-\allowbreak{}12-\allowbreak{}14}; see Final release section below).
+
+\paragraph*{Accessibility and layout checks}
+\code{e2e/\allowbreak{}accessibilit\allowbreak{}y-\allowbreak{}responsive.\allowbreak{}spec.\allowbreak{}ts} tested keyboard navigation (\code{Tab}, \code{Enter}, and \code{Space} with sequential \code{Tab} traversal onto activated buttons, links, checkboxes, and selects while \code{.\allowbreak{}fill()} populates text inputs and \code{select\allowbreak{}Option()} picks options where used), visible \code{:\allowbreak{}focus-\allowbreak{}visible} outlines (\code{>= 2 px}), layout reflow, and WCAG 2.2 AA rules in Chromium. Anonymous unavailable \code{/\allowbreak{}reports} and sign-in screens ran at \code{1280x800}. Program Manager template validation and creation ran at \code{1280x800} before switching to \code{360x800} for template edit cancel, template archive confirmation, and sign-out. Participant empty state, Habit creation, Today logging, Reminder setup, Goal Revision, and Habit Archive confirmation ran at \code{360x800} alongside a \code{1280x800} Participant workspace reflow check. History edits and deletion confirmation plus 30-day High Counts report filtering ran at \code{360x800}, followed by \code{1280x800} 7-day report filtering and History layout verification. Under 200\% browser zoom (\code{640x400} CSS viewport at \code{device\allowbreak{}Scale\allowbreak{}Factor:\allowbreak{} 2}), the test opened \code{Add entry}, saved a \code{5 minutes} entry on Today, inspected History, and switched the report filter to \code{7 calendar dates}. Under 200\% root text resize (\code{html \{ font-\allowbreak{}size:\allowbreak{} 200\% !important; \}} at \code{1280x800}), the test verified workspace with an open \code{Add entry} form, History, and Progress Report.
+
+Because \code{playwright.\allowbreak{}config.\allowbreak{}ts} launches \code{e2e/\allowbreak{}server.\allowbreak{}ts}, Chromium checks ran against \code{vp dev} rather than the compiled \code{dist/\allowbreak{}server/\allowbreak{}server.\allowbreak{}js} bundle checked by \code{scripts/\allowbreak{}verify-\allowbreak{}performance.\allowbreak{}ts} and \code{release-\allowbreak{}tests/\allowbreak{}image.\allowbreak{}test.\allowbreak{}ts}. Across every checked screen and form state, \code{@axe-\allowbreak{}core/\allowbreak{}playwright} (\code{wcag2a}, \code{wcag2aa}, \code{wcag21a}, \code{wcag21aa}, \code{wcag22aa}) reported \code{0} critical or serious violations, \code{0} unnamed \code{<fieldset>} elements, and \code{scroll\allowbreak{}Width <= client\allowbreak{}Width} across the page. Interactive assertions verified \code{aria-\allowbreak{}invalid="true"} paired with \code{aria-\allowbreak{}describedby} resolving to live \code{role="alert"} error elements on all six validated forms (\code{Sign in}, \code{Create Activity Template}, \code{Daily Target} and \code{Monday} weekday checkboxes on Habit setup, Today \code{Add entry}, \code{Reminder time}, and History \code{Edit entry}), \code{<progress>} \code{aria-\allowbreak{}valuetext} on both \code{"30 of 60 minutes (50\%)"} and \code{"1,000,000 of 1,000,000 counts (100\%)"}, focus restoration to \code{Cancel} on destructive confirmations, and accessible \code{Daily activity} table columns. Manual code review verified landmarks, labels, skip link markup, palette tokens, link target sizing, and focus restoration handlers, whereas a live human assistive-technology screen-reader pass with VoiceOver or NVDA had not yet been executed during \code{\#18} (subsequently completed and passed via macOS \code{27.\allowbreak{}2.\allowbreak{}1} VoiceOver on Google Chrome \code{159.\allowbreak{}0.\allowbreak{}8154.\allowbreak{}59} on \code{2026-\allowbreak{}12-\allowbreak{}14}; see Final release section and Verification ledger below).
+
+Fixes landed across components and routes during \code{\#18}:
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item Replaced \code{<fieldset>} with \code{<div data-\allowbreak{}slot="field">} for single labeled inputs in src/components/ui/field.tsx while keeping \code{FieldSet} and \code{<legend>} for control groups, and updated tests/account-screen.test.tsx.
+\item Deepened \code{-\allowbreak{}-\allowbreak{}ring} from \code{\#648b72} to \code{\#3d6b52} with a \code{3 px} focus offset in src/styles.css and applied \code{focus-\allowbreak{}visible:\allowbreak{}outline-\allowbreak{}3} across button.tsx, input.tsx, checkbox.tsx, template-form.tsx, template-library.tsx, and report-panel.tsx.
+\item Changed \code{transition-\allowbreak{}all} to \code{transition-\allowbreak{}colors} on \code{Button} in src/components/ui/button.tsx to eliminate a transient \code{3.\allowbreak{}75:\allowbreak{}1} contrast violation after form submission, switched fixed control heights to \code{h-\allowbreak{}auto min-\allowbreak{}h-\allowbreak{}*}, and enabled wrapped button text.
+\item Added the \code{"Skip to main content"} link, wrapped header, and \code{use\allowbreak{}Hydrated()} sign-out guard (\code{disabled=\{pending || !hydrated\}}) in account-shell.tsx with an SSR regression test in account-screen.test.tsx, added \code{wrap-\allowbreak{}anywhere} on headings in page-heading.tsx, today-panel.tsx, habit-list.tsx, and template-library.tsx, wrapped the \code{Daily activity} table in \code{overflow-\allowbreak{}x-\allowbreak{}auto} in report-panel.tsx, added client validation with \code{noValidate} in \code{Entry\allowbreak{}Correction\allowbreak{}Form} in history-panel.tsx, set the document title on habits.\$habitId.history.tsx, and applied \code{min-\allowbreak{}h-\allowbreak{}6} sizing to navigation and reload links across components and routes.
+\end{itemize}
+\paragraph*{Load and response measurements}
+\code{vp run verify:\allowbreak{}performance} started the production build (\code{node node\_\allowbreak{}modules/\allowbreak{}srvx/\allowbreak{}bin/\allowbreak{}srvx.\allowbreak{}mjs -\allowbreak{}-\allowbreak{}prod .\allowbreak{}.\allowbreak{}.\allowbreak{} dist/\allowbreak{}server/\allowbreak{}server.\allowbreak{}js}) against an isolated PostgreSQL \code{17.\allowbreak{}10} database created via \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL}, with Drizzle migrations applied and \code{ANALYZE} run after seeding \code{12} users, \code{10} templates, \code{101} habits, \code{101} goal revisions, and \code{1,000,001} \code{activity\_\allowbreak{}entry} rows (\code{10,000} entries per Habit across 10 benchmark Participants plus 1 cross-Participant entry, seeded in \code{7,692 ms}). After a 5 s warmup, 10 concurrent authenticated Participants ran mixed read and write loops with \code{50 ms} think time for \code{300 s}.
+
+Cold first-use timings were measured before the warmup loop: server startup ready \code{455.\allowbreak{}72 ms}, anonymous \code{GET /\allowbreak{}} \code{349.\allowbreak{}3 ms}, \code{POST /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}sign-\allowbreak{}in/\allowbreak{}email} \code{64.\allowbreak{}06 ms}, authenticated \code{GET /\allowbreak{}} \code{23.\allowbreak{}34 ms}, first \code{get\allowbreak{}Tracking\allowbreak{}Workspace} \code{7.\allowbreak{}18 ms}, first \code{getHistory} \code{13.\allowbreak{}85 ms}, first 30-day \code{getReport} \code{7.\allowbreak{}98 ms}, and first \code{createEntry} \code{6.\allowbreak{}58 ms}.
+
+Over the 300 s warm window, the 10 concurrent users completed \code{52,141} requests with \code{0} unexpected errors. Aggregate warm reads (\code{36,139} requests) measured \code{min 0.\allowbreak{}94 ms}, \code{p50 7.\allowbreak{}1 ms}, \code{p95 15.\allowbreak{}16 ms}, \code{p99 20.\allowbreak{}37 ms}, and \code{max 43.\allowbreak{}39 ms} (\code{<= 1,000 ms} NFR target passed). Aggregate warm writes (\code{16,002} requests) measured \code{min 2.\allowbreak{}38 ms}, \code{p50 6.\allowbreak{}2 ms}, \code{p95 12.\allowbreak{}18 ms}, \code{p99 16.\allowbreak{}02 ms}, and \code{max 29.\allowbreak{}71 ms} (\code{<= 1,000 ms} NFR target passed).
+
+{
+\setlength{\tabcolsep}{3pt}
+\fontsize{6.2}{7.5}\selectfont
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{16.7mm} >{\RaggedRight\arraybackslash}p{19.9mm} >{\RaggedRight\arraybackslash}p{39.7mm} >{\RaggedRight\arraybackslash}p{18.3mm} >{\RaggedRight\arraybackslash}p{13.5mm} >{\RaggedRight\arraybackslash}p{21.4mm} >{\RaggedRight\arraybackslash}p{17.5mm} >{\RaggedRight\arraybackslash}p{11.9mm}}
+\toprule
+\textbf{Operation} & \textbf{Kind} & \textbf{Count} & \textbf{Min (ms)} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} & \textbf{Max (ms)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Operation} & \textbf{Kind} & \textbf{Count} & \textbf{Min (ms)} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} & \textbf{Max (ms)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{8}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{list\allowbreak{}Templates} & Read & 5,161 & 0.\allowbreak{}94 & 2.\allowbreak{}20 & 6.\allowbreak{}96 & 11.\allowbreak{}76 & 28.\allowbreak{}35 \\
+\addlinespace[2pt]
+\code{listHabits} & Read & 5,164 & 2.\allowbreak{}47 & 5.\allowbreak{}59 & 10.\allowbreak{}99 & 14.\allowbreak{}15 & 43.\allowbreak{}26 \\
+\addlinespace[2pt]
+\code{getToday} & Read & 5,164 & 2.\allowbreak{}71 & 5.\allowbreak{}98 & 12.\allowbreak{}25 & 15.\allowbreak{}97 & 43.\allowbreak{}39 \\
+\addlinespace[2pt]
+\code{get\allowbreak{}Tracking\allowbreak{}Workspace} & Read & 5,166 & 3.\allowbreak{}25 & 7.\allowbreak{}10 & 14.\allowbreak{}07 & 19.\allowbreak{}58 & 34.\allowbreak{}26 \\
+\addlinespace[2pt]
+\code{getHistory} & Read & 5,161 & 7.\allowbreak{}21 & 12.\allowbreak{}12 & 20.\allowbreak{}39 & 25.\allowbreak{}22 & 36.\allowbreak{}15 \\
+\addlinespace[2pt]
+\code{getReport\_\allowbreak{}7d} & Read & 5,161 & 4.\allowbreak{}75 & 8.\allowbreak{}22 & 14.\allowbreak{}34 & 18.\allowbreak{}26 & 28.\allowbreak{}35 \\
+\addlinespace[2pt]
+\code{get\allowbreak{}Report\_\allowbreak{}30d} & Read & 5,162 & 4.\allowbreak{}73 & 7.\allowbreak{}99 & 13.\allowbreak{}41 & 16.\allowbreak{}88 & 23.\allowbreak{}50 \\
+\addlinespace[2pt]
+\code{createEntry} & Write & 5,165 & 2.\allowbreak{}71 & 5.\allowbreak{}94 & 11.\allowbreak{}81 & 15.\allowbreak{}43 & 27.\allowbreak{}91 \\
+\addlinespace[2pt]
+\code{updateEntry} & Write & 5,164 & 2.\allowbreak{}92 & 6.\allowbreak{}80 & 13.\allowbreak{}29 & 17.\allowbreak{}28 & 29.\allowbreak{}71 \\
+\addlinespace[2pt]
+\code{deleteEntry} & Write & 5,163 & 2.\allowbreak{}70 & 6.\allowbreak{}09 & 11.\allowbreak{}61 & 15.\allowbreak{}35 & 28.\allowbreak{}15 \\
+\addlinespace[2pt]
+\code{setReminder} & Write & 510 & 2.\allowbreak{}38 & 3.\allowbreak{}96 & 9.\allowbreak{}88 & 13.\allowbreak{}29 & 17.\allowbreak{}15 \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+\subsubsection{\texorpdfstring{Issue \#19 isolated backup recovery and Cloud SQL audit}{Issue \#19 isolated backup recovery and Cloud SQL audit}}
+Issue \href{https://github.com/thrxpt/habitarc/issues/19}{\#19} executed on commit \code{cf57e63539f2\allowbreak{}ec645810ec6d\allowbreak{}c0aa47488055\allowbreak{}0507} (\code{cf57e63}; schema in \code{drizzle/\allowbreak{}} and \code{src/\allowbreak{}server/\allowbreak{}schema.\allowbreak{}ts} is unchanged from \code{4a297b2}, matching deployed Cloud Run revision \code{sd31d6c61-\allowbreak{}00012-\allowbreak{}dex} at \code{e825bbcf}). The local isolated recovery drill used \code{postgres:\allowbreak{}16-\allowbreak{}alpine} (matching Cloud SQL \code{POSTGRES\_\allowbreak{}16}), Node.js \code{v26.\allowbreak{}13.\allowbreak{}1}, and the compiled \code{dist/\allowbreak{}server/\allowbreak{}server.\allowbreak{}js} bundle; unit guardrails live in recovery-audit.ts and recovery-audit.unit.test.ts, the drill runner in verify-backup-recovery.ts, and operational procedures in deployment.md.
+
+\paragraph*{\texorpdfstring{Suite and recovery drill runs on \code{cf57e63}}{Suite and recovery drill runs on cf57e63}}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \code{vp check} (\code{162} files formatted, \code{0} lint/type errors/warnings across \code{96} files), \code{vp run typecheck}, \code{vp exec drizzle-\allowbreak{}kit check}, deploy script/smoke checks (\code{bash -\allowbreak{}n deploy/\allowbreak{}deploy.\allowbreak{}sh deploy/\allowbreak{}release.\allowbreak{}sh \&\& bash deploy/\allowbreak{}tests/\allowbreak{}test-\allowbreak{}release.\allowbreak{}sh \&\& python3 -\allowbreak{}B -\allowbreak{}m unittest discover -\allowbreak{}s deploy/\allowbreak{}tests -\allowbreak{}p 'test\_\allowbreak{}smoke.\allowbreak{}py'}, \code{10} tests in \code{0.\allowbreak{}537 s}), \code{vp run build} (\code{316 ms} client, \code{175 ms} server), \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL=postgresql:\allowbreak{}/\allowbreak{}/\allowbreak{}postgres@127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:\allowbreak{}55432/\allowbreak{}habitarc\_\allowbreak{}auth\_\allowbreak{}test vp test -\allowbreak{}-\allowbreak{}run -\allowbreak{}-\allowbreak{}pass\allowbreak{}With\allowbreak{}No\allowbreak{}Tests=false} (\code{18} files, \code{150} tests passed including \code{4} recovery-audit unit tests, \code{0} failed, \code{0} skipped in \code{11.\allowbreak{}54 s}), \code{vp run test:\allowbreak{}e2e} (\code{13} Chromium tests passed in \code{40.\allowbreak{}6 s}), \code{docker build -\allowbreak{}-\allowbreak{}build-\allowbreak{}arg REVISION="\$(git rev-\allowbreak{}parse HEAD)" -\allowbreak{}-\allowbreak{}tag habitarc:\allowbreak{}verify .\allowbreak{}}, and \code{vp run test:\allowbreak{}image} (\code{1} test passed in \code{6.\allowbreak{}75 s}) all passed on commit \code{cf57e63} (following the \code{4a297b2} shortened \code{verify:\allowbreak{}performance} smoke run prior to the \code{recovery-\allowbreak{}audit} / \code{verify-\allowbreak{}backup-\allowbreak{}recovery}-only review fixes: \code{-\allowbreak{}-\allowbreak{}users 2 -\allowbreak{}-\allowbreak{}habits-\allowbreak{}per-\allowbreak{}user 2 -\allowbreak{}-\allowbreak{}entries-\allowbreak{}per-\allowbreak{}habit 10 -\allowbreak{}-\allowbreak{}warmup-\allowbreak{}seconds 1 -\allowbreak{}-\allowbreak{}duration-\allowbreak{}seconds 3}, \code{53} prod access checks, \code{96} warm requests, \code{0} unexpected errors, read p95 \code{18.\allowbreak{}16 ms}, write p95 \code{17.\allowbreak{}75 ms}).
+\item \textbf{Local isolated backup \& recovery drill (\code{vp run verify:\allowbreak{}recovery -\allowbreak{}-\allowbreak{}audit-\allowbreak{}gcloud}) on \code{cf57e63}}:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{Backup archive}: taken at \code{2026-\allowbreak{}12-\allowbreak{}10T15:\allowbreak{}45:\allowbreak{}06.\allowbreak{}660Z} from isolated source container \code{habitarc-\allowbreak{}recovery-\allowbreak{}13c2def2-\allowbreak{}261a-\allowbreak{}4966-\allowbreak{}8930-\allowbreak{}5d00b37f6bd6\allowbreak{}-\allowbreak{}source} (loopback port \code{32785}) via \code{pg\_\allowbreak{}dump -\allowbreak{}U postgres -\allowbreak{}d habitarc -\allowbreak{}-\allowbreak{}format=custom -\allowbreak{}-\allowbreak{}no-\allowbreak{}owner -\allowbreak{}-\allowbreak{}no-\allowbreak{}acl} in \code{101 ms} (\code{31,454} bytes, SHA-256 \code{0cd5ea717dcf\allowbreak{}d375e90fc916\allowbreak{}cacbd2af239c\allowbreak{}99845bbff2da\allowbreak{}c434c8455a91\allowbreak{}6122}, recovery-point age \code{0 h} \code{<= 24 h}).
+\item \textbf{Simulated failure and retry}: first \code{pg\_\allowbreak{}restore} attempt against isolated target container \code{habitarc-\allowbreak{}recovery-\allowbreak{}13c2def2-\allowbreak{}261a-\allowbreak{}4966-\allowbreak{}8930-\allowbreak{}5d00b37f6bd6\allowbreak{}-\allowbreak{}restored} (loopback port \code{32786}) using a truncated \code{64}-byte archive failed in \code{38 ms} with exit code \code{1} (\code{pg\_\allowbreak{}restore:\allowbreak{} error:\allowbreak{} could not read from input file:\allowbreak{} end of file}). Resetting only the isolated target (\code{DROP DATABASE IF EXISTS habitarc;} and \code{CREATE DATABASE habitarc;}) allowed the intact retry to complete.
+\item \textbf{Timed restoration vs. NFR-06 (\code{<= 60 min})}: intact \code{pg\_\allowbreak{}restore} completed in \code{146 ms} (exit code \code{0}); total drill duration from backup capture through failure/retry, raw restore invariant checks, idempotent migration check, production app boot, and full HTTP verification completed in \code{12,406 ms} (\code{12.\allowbreak{}41 s} \code{<= 3,600,000 ms}).
+\item \textbf{Schema \& persisted journey verified}: raw \code{pg\_\allowbreak{}restore} output was verified \emph{before} running idempotent \code{migrate()} --- \code{drizzle.\allowbreak{}\_\allowbreak{}\_\allowbreak{}drizzle\_\allowbreak{}migrations} matched all \code{7} expected migrations (\code{0000\_\allowbreak{}auth} through \code{0006\_\allowbreak{}habit-\allowbreak{}reminder-\allowbreak{}time}), \code{btree\_\allowbreak{}gist}, triggers (\code{user\_\allowbreak{}timezone\_\allowbreak{}check}, \code{activity\_\allowbreak{}template\_\allowbreak{}preserve\_\allowbreak{}measurement}, \code{activity\_\allowbreak{}entry\_\allowbreak{}enforce\_\allowbreak{}invariants}), and \code{habit\_\allowbreak{}no\_\allowbreak{}overlapping\_\allowbreak{}periods} were intact, and \code{migrate()} afterward was an idempotent no-op. Pre-backup Participant A cookie remained valid (\code{Asia/\allowbreak{}Bangkok}), fresh login and sign-out revocation worked, and all seeded records matched exact IDs and amounts (\code{3} accounts, \code{3} templates including edited \code{Focused Study} v2 and archived \code{Retired Stretch}, \code{3} Habits including Reminder \code{"08:\allowbreak{}30"} and tomorrow Goal Revision \code{90} on \code{studyHabitId\allowbreak{}} \code{9eaa910c-\allowbreak{}c81d-\allowbreak{}439b-\allowbreak{}b753-\allowbreak{}8f0bfeab9235\allowbreak{}}, \code{walkHabitId} \code{30e92c74-\allowbreak{}b20f-\allowbreak{}46a6-\allowbreak{}bc3d-\allowbreak{}aec7a270b00e\allowbreak{}}, \code{participant\allowbreak{}BHabit\allowbreak{}Id} \code{02e65bed-\allowbreak{}2b49-\allowbreak{}4cc2-\allowbreak{}b5b7-\allowbreak{}e1465c0f25b3\allowbreak{}}, Activity Entry IDs \code{56bf0524-\allowbreak{}23bb-\allowbreak{}41c2-\allowbreak{}a194-\allowbreak{}450ff164c1d4\allowbreak{}}: \code{25}, \code{d12a4d02-\allowbreak{}b27c-\allowbreak{}4be8-\allowbreak{}a157-\allowbreak{}e16eaab3ce8e\allowbreak{}}: \code{35}, \code{871c7726-\allowbreak{}9fd3-\allowbreak{}4913-\allowbreak{}a2d6-\allowbreak{}b70ed7271ded\allowbreak{}}: \code{250}, \code{b63fc72a-\allowbreak{}9fc5-\allowbreak{}4845-\allowbreak{}b7ca-\allowbreak{}e454954affcd\allowbreak{}}: \code{30}, Streaks \code{1}/\code{1} in History and 7/30-day Reports, \code{mutation\_\allowbreak{}receipt} replay, active-Habit uniqueness, cross-Participant \code{404}, Program Manager \code{403}, and post-restore write \code{+15} -> Daily Total \code{75}).
+\item \textbf{Source DB non-interference}: \code{assert\allowbreak{}Isolated\allowbreak{}Recovery\allowbreak{}Target} validated loopback isolation, pre/post source table row counts stayed identical (\code{users:\allowbreak{} 3}, \code{sessions:\allowbreak{} 3}, \code{accounts:\allowbreak{} 3}, \code{templates:\allowbreak{} 3}, \code{habits:\allowbreak{} 3}, \code{goal\allowbreak{}Revisions:\allowbreak{} 4}, \code{activity\allowbreak{}Entries:\allowbreak{} 4}, \code{mutation\allowbreak{}Receipts:\allowbreak{} 6}), and post-restore entry \code{bea36de1-\allowbreak{}f3fa-\allowbreak{}479b-\allowbreak{}b3b7-\allowbreak{}a1efbf05ade9\allowbreak{}} was absent from the source database.
+\item \textbf{Strict Cloud SQL readiness gate (\code{vp run verify:\allowbreak{}recovery -\allowbreak{}-\allowbreak{}require-\allowbreak{}cloud-\allowbreak{}sql-\allowbreak{}ready})}: exited with code \code{1} (\code{status:\allowbreak{} "BLOCKED"}, \code{recovery\allowbreak{}Point\allowbreak{}Age\allowbreak{}Hours:\allowbreak{} 155.\allowbreak{}04}, \code{3} blockers).
+\end{itemize}
+\end{itemize}
+\paragraph*{\texorpdfstring{Read-only Cloud SQL audit (\code{sd31d6c61-\allowbreak{}pg}) and open blockers}{Read-only Cloud SQL audit (sd31d6c61-pg) and open blockers}}
+Read-only audit at \code{2026-\allowbreak{}12-\allowbreak{}10T15:\allowbreak{}45:\allowbreak{}21.\allowbreak{}858Z} recorded (\code{status:\allowbreak{} "BLOCKED"}, \code{backups\allowbreak{}List\allowbreak{}Authorized:\allowbreak{} false}, \code{3} blockers):
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{Instance \& backup config}: \code{cpe-\allowbreak{}se-\allowbreak{}course-\allowbreak{}2026:\allowbreak{}asia-\allowbreak{}southeast1:\allowbreak{}sd31d6c61-\allowbreak{}pg}, \code{POSTGRES\_\allowbreak{}16\_\allowbreak{}15}, \code{ENTERPRISE}, \code{db-\allowbreak{}f1-\allowbreak{}micro}, \code{ZONAL} (\code{asia-\allowbreak{}southeast1-\allowbreak{}c}), \code{10} GB \code{PD\_\allowbreak{}SSD}, \code{storage\allowbreak{}Auto\allowbreak{}Resize:\allowbreak{} false}, \code{deletion\allowbreak{}Protection\allowbreak{}Enabled:\allowbreak{} false}; automated \code{STANDARD} backups enabled at \code{03:\allowbreak{}00} UTC with \code{7} retained backups and \code{7}-day transaction logs; \code{13} daily \code{BACKUP\_\allowbreak{}VOLUME} operations ran \code{2026-\allowbreak{}11-\allowbreak{}22}--\code{2026-\allowbreak{}12-\allowbreak{}04}, latest \code{abcda48c-\allowbreak{}933d-\allowbreak{}4ac9-\allowbreak{}981d-\allowbreak{}73e600000031\allowbreak{}} (\code{backup\allowbreak{}Id:\allowbreak{} 179635320000\allowbreak{}0}, completed \code{2026-\allowbreak{}12-\allowbreak{}04T04:\allowbreak{}43:\allowbreak{}26.\allowbreak{}815Z} in \code{135.\allowbreak{}02 s}).
+\item \textbf{Live Cloud SQL blockers (\code{BLOCKED} / \code{INCOMPLETE})}:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item \code{sd31d6c61-\allowbreak{}pg} is \code{STOPPED} (\code{activation\allowbreak{}Policy:\allowbreak{} NEVER}) since \code{UPDATE} \code{c222e90c-\allowbreak{}314a-\allowbreak{}4095-\allowbreak{}a196-\allowbreak{}253b00000031\allowbreak{}} (\code{2026-\allowbreak{}12-\allowbreak{}05T10:\allowbreak{}12:\allowbreak{}38.\allowbreak{}187Z} by \code{cpe334test26\allowbreak{}@gmail.\allowbreak{}com}), leaving \code{GET /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}get-\allowbreak{}session} at HTTP \code{503}.
+\item Newest completed backup is \code{155.\allowbreak{}03 h} old (\code{> 24 h} RPO target).
+\item Student IAM (\code{treeraphat23\allowbreak{}4@gmail.\allowbreak{}com}) receives \code{HTTP 403} on \code{gcloud sql backups list} and \code{gcloud sql databases list}, so live Cloud SQL isolated restore requires TA/Portal coordination alongside \code{\#22}.
+\end{enumerate}
+\item \textbf{Follow-up live Cloud SQL verification (\code{2026-\allowbreak{}12-\allowbreak{}14 05:\allowbreak{}05 +07} / \code{2026-\allowbreak{}12-\allowbreak{}13T22:\allowbreak{}05:\allowbreak{}11Z})}: Team started \code{sd31d6c61-\allowbreak{}pg} (\code{UPDATE} \code{bebe051c-\allowbreak{}229d-\allowbreak{}475b-\allowbreak{}87cf-\allowbreak{}4a5c00000031\allowbreak{}}, \code{2026-\allowbreak{}12-\allowbreak{}13T21:\allowbreak{}09:\allowbreak{}38Z}--\code{2026-\allowbreak{}12-\allowbreak{}13T21:\allowbreak{}19:\allowbreak{}34Z}, \code{state:\allowbreak{} RUNNABLE}, \code{activation\allowbreak{}Policy:\allowbreak{} ALWAYS}); team intentionally pauses (\code{NEVER}) the DB during idle windows to save course cost and resumes it on demand for UAT, verification, and grading. Student IAM (\code{treeraphat23\allowbreak{}4@gmail.\allowbreak{}com}) still returns \code{HTTP 403} on \code{gcloud sql backups list} while \code{RUNNABLE}, and newest \code{BACKUP\_\allowbreak{}VOLUME} remains \code{2026-\allowbreak{}12-\allowbreak{}04} pending an active \code{03:\allowbreak{}00 UTC} backup window.
+\end{itemize}
+\subsubsection{\texorpdfstring{Final release \code{v1.\allowbreak{}0.\allowbreak{}0} and Issue \#22 UAT / deployment summary}{Final release v1.0.0 and Issue \#22 UAT / deployment summary}}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{Immutable release \& CI (\code{2026-\allowbreak{}12-\allowbreak{}11})}: Tag \code{v1.\allowbreak{}0.\allowbreak{}0} (\code{601050d69bf9\allowbreak{}971b6429a498\allowbreak{}cb6869f4c52d\allowbreak{}7eba}) points to \code{dbc97d778b81\allowbreak{}06a879085287\allowbreak{}1b17600f716f\allowbreak{}a9d5} (\code{PR \#58}, approved by \code{chanya06}). \code{CI /\allowbreak{} Validate} run \code{48779431134} passed all checks (\code{vp check} 0 errors across 96 files, \code{vp run typecheck}, \code{vp exec drizzle-\allowbreak{}kit check}, deploy contract + 10 \code{test\_\allowbreak{}smoke.\allowbreak{}py} tests, 150 Vitest tests across 18 files, 13 Playwright Chromium tests, \code{vp run build}, and 1 Docker production-image test; 0 skipped or disabled assertions).
+\item \textbf{Cloud Run deployment (\code{2026-\allowbreak{}12-\allowbreak{}11})}: \code{Deploy demo} run \code{48829592525} re-ran the full suite on \code{dbc97d7} (150 Vitest, 13 Chromium, build, 1 image test), promoted Artifact Registry digest \code{asia-\allowbreak{}southeast1-\allowbreak{}docker.\allowbreak{}pkg.\allowbreak{}dev/\allowbreak{}cpe-\allowbreak{}se-\allowbreak{}course-\allowbreak{}2026/\allowbreak{}sd31d6c61/\allowbreak{}sd31d6c61@sha256:\allowbreak{}e80a5fb0091e\allowbreak{}54ef8b3c611e\allowbreak{}c2625688c712\allowbreak{}0ec933694354\allowbreak{}7cc81b87021c\allowbreak{}3e71}, executed migration job \code{sd31d6c61-\allowbreak{}migrate}, routed 100\% traffic to \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq} at \code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}sd31d6c61-\allowbreak{}4d7hbszvwq-\allowbreak{}as.\allowbreak{}a.\allowbreak{}run.\allowbreak{}app}, and passed public smoke checks (\code{PASS /\allowbreak{}}, \code{PASS /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}get-\allowbreak{}session}; optional \code{SMOKE\_\allowbreak{}EMAIL}/\code{SMOKE\_\allowbreak{}PASSWORD} unconfigured and skipped). Live Cloud Run HTTPS verification on \code{2026-\allowbreak{}12-\allowbreak{}14 05:\allowbreak{}05 +07} (\code{2026-\allowbreak{}12-\allowbreak{}13T22:\allowbreak{}05:\allowbreak{}11Z}) with \code{sd31d6c61-\allowbreak{}pg} \code{RUNNABLE} passed \code{python3 deploy/\allowbreak{}smoke\_\allowbreak{}test.\allowbreak{}py https:\allowbreak{}/\allowbreak{}/\allowbreak{}sd31d6c61-\allowbreak{}4d7hbszvwq-\allowbreak{}as.\allowbreak{}a.\allowbreak{}run.\allowbreak{}app} (\code{PASS /\allowbreak{}}, \code{PASS /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}get-\allowbreak{}session}) and confirmed \code{GET /\allowbreak{}} \code{200}, \code{GET /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}get-\allowbreak{}session} \code{200} (\code{null}), \code{GET /\allowbreak{}reports} \code{401}, \code{GET /\allowbreak{}habits/\allowbreak{}missing/\allowbreak{}history} \code{401}, same-origin \code{POST /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}sign-\allowbreak{}up/\allowbreak{}email} \code{404}, and cross-origin \code{POST /\allowbreak{}api/\allowbreak{}auth/\allowbreak{}sign-\allowbreak{}in/\allowbreak{}email} \code{403}, all with \code{cache-\allowbreak{}control:\allowbreak{} no-\allowbreak{}store} and \code{x-\allowbreak{}content-\allowbreak{}type-\allowbreak{}options:\allowbreak{} nosniff}.
+\item \textbf{BunnyFit independent UAT (\code{2026-\allowbreak{}12-\allowbreak{}12})}: Onsinee Chotchuangsakulchai (\code{67070501078}, items 1--6) and Nakagamon Saengdara (\code{67070501064}, items 7--10) tested \code{v1.\allowbreak{}0.\allowbreak{}0} (\code{dbc97d7}) on \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq} across all 10 quick-test journeys (\code{F01}--\code{F11}, \code{\#44}/\code{\#49}, \code{\#51}). All 10 items recorded \code{PASS} (\code{0} defects, \code{Accepted} signed \code{2026-\allowbreak{}12-\allowbreak{}12}), with three non-defect minor observations noted for future polish (sign-out input error styling on \code{EV-\allowbreak{}UAT-\allowbreak{}01c}, tester-observed intermediate percentages in item 2, and browser 12-hour AM/PM rendering of \code{<input type="time">} in item 7).
+\item \textbf{Final demonstration video (\code{2026-\allowbreak{}12-\allowbreak{}14})}: Unlisted YouTube video \code{Demo Habitarc} (\code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}youtu.\allowbreak{}be/\allowbreak{}p8Y04r2ct\allowbreak{}GM}, \code{05:\allowbreak{}17}; \code{00:\allowbreak{}00}--\code{00:\allowbreak{}33} Introduction, \code{00:\allowbreak{}33}--\code{04:\allowbreak{}28} Product Demonstration, \code{04:\allowbreak{}28}--\code{05:\allowbreak{}17} Closing) is linked in Part E.
+\item \textbf{Manual screen-reader verification (\code{2026-\allowbreak{}12-\allowbreak{}14})}: Theeraphat Jaingam (\code{67070501063}) completed the manual \code{NFR-\allowbreak{}03} keyboard + macOS \code{27.\allowbreak{}2.\allowbreak{}1} VoiceOver walkthrough on Google Chrome \code{159.\allowbreak{}0.\allowbreak{}8154.\allowbreak{}59} against \code{v1.\allowbreak{}0.\allowbreak{}0} (\code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}): Sign-in field labels and \code{role="alert"} error announcement, Manager Activity Template form (\code{* Required} markers and validation), Participant inline Habit setup (\code{M01}), Today recording, View history, and View progress report all passed normally with zero defects.
+\item \textbf{Teammate clean local setup (\code{AC-\allowbreak{}F05-\allowbreak{}1} / \code{NFR-\allowbreak{}07}, \code{2026-\allowbreak{}12-\allowbreak{}14})}: Chanya Poolketkij (\code{67070501058}, \code{chanya06}) executed the clean local \code{v1.\allowbreak{}0.\allowbreak{}0} README setup, migration, synthetic account provisioning, automated tests, production build, repeat-setup data-preservation check, and zero-secret check (\code{git status}), confirming all passed.
+\item \textbf{Remaining open gate}: \code{NFR-\allowbreak{}06} (cascading to \code{AC-\allowbreak{}F12-\allowbreak{}2}, \code{FR-\allowbreak{}12}, \code{F12}, and DoD \emph{Deployment \& Recovery}) is marked \code{BLOCKED (IAM)} on product/DoD summaries (\code{F12}, DoD \emph{Deployment \& Recovery}) and \code{INCOMPLETE (IAM BLOCKED)} on formal traceability/verification ledgers (\code{FR-\allowbreak{}12}, \code{NFR-\allowbreak{}06}, \code{AC-\allowbreak{}F12-\allowbreak{}2}) rather than falsely claiming \code{PASS} under SRS Change Control rules: although persistence and the automated \code{12.\allowbreak{}41 s} isolated \code{postgres:\allowbreak{}16-\allowbreak{}alpine} drill (\code{0} schema diff to \code{v1.\allowbreak{}0.\allowbreak{}0}) pass, TA-managed Student Cloud Portal least-privilege IAM prevents student-run live Cloud SQL restore (\code{treeraphat23\allowbreak{}4@gmail.\allowbreak{}com} receives \code{HTTP 403} on \code{gcloud sql backups list} and \code{databases list}; \code{sd31d6c61-\allowbreak{}deployer} is scoped to Artifact Registry push, \code{sd31d6c61-\allowbreak{}migrate}, and Cloud Run deploy; \code{sd31d6c61-\allowbreak{}runner} is scoped to runtime DB/secrets and must never overwrite \code{sd31d6c61-\allowbreak{}pg}), and intentional idle cost-saving pauses outside \code{03:\allowbreak{}00 UTC} leave newest \code{BACKUP\_\allowbreak{}VOLUME} dated \code{2026-\allowbreak{}12-\allowbreak{}04T04:\allowbreak{}43:\allowbreak{}26Z} (\code{> 24 h}, while \code{sd31d6c61-\allowbreak{}pg} operates normally on demand).
+\end{itemize}
+\subsubsection{Verification ledger}
+{
+\setlength{\tabcolsep}{3pt}
+\fontsize{6.2}{7.5}\selectfont
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{16.7mm} >{\RaggedRight\arraybackslash}p{19.9mm} >{\RaggedRight\arraybackslash}p{39.7mm} >{\RaggedRight\arraybackslash}p{18.3mm} >{\RaggedRight\arraybackslash}p{13.5mm} >{\RaggedRight\arraybackslash}p{21.4mm} >{\RaggedRight\arraybackslash}p{17.5mm} >{\RaggedRight\arraybackslash}p{11.9mm}}
+\toprule
+\textbf{Require\-ment ID} & \textbf{Feature/\allowbreak{}AC/\allowbreak{}STS} & \textbf{Actual test file/\allowbreak{}name or measurement} & \textbf{Execution status} & \textbf{Commit} & \textbf{Evidence} & \textbf{Tester} & \textbf{Date} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Require\-ment ID} & \textbf{Feature/\allowbreak{}AC/\allowbreak{}STS} & \textbf{Actual test file/\allowbreak{}name or measurement} & \textbf{Execution status} & \textbf{Commit} & \textbf{Evidence} & \textbf{Tester} & \textbf{Date} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{8}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+FR-12, NFR-01 to NFR-08 & AC-F12-1 /\allowbreak{} STS-F12-1 & \code{dbc97d7} CI \code{48779431134} \& Deploy \code{48829592525} (\code{vp check}, \code{typecheck}, \code{drizzle-\allowbreak{}kit check}, 10 \code{test\_\allowbreak{}smoke.\allowbreak{}py}, 18 files /\allowbreak{} 150 Vitest, 13 Chromium, Docker image test) + \code{f9cb84b} (zero app/\allowbreak{}schema/\allowbreak{}deploy diff to \code{dbc97d7}: \code{verify:\allowbreak{}performance} 53 prod access checks, 52,141 warm reqs, read p95 \code{15.\allowbreak{}16 ms}, write p95 \code{12.\allowbreak{}18 ms}, 0 errors) + live \code{2026-\allowbreak{}12-\allowbreak{}14} \code{deploy/\allowbreak{}smoke\_\allowbreak{}test.\allowbreak{}py} PASS \& HTTPS \code{200}/\allowbreak{}\code{401}/\allowbreak{}\code{403}/\allowbreak{}\code{404} + \code{no-\allowbreak{}store}/\allowbreak{}\code{nosniff} + manual macOS \code{27.\allowbreak{}2.\allowbreak{}1} VoiceOver walkthrough on Google Chrome \code{159.\allowbreak{}0.\allowbreak{}8154.\allowbreak{}59} PASS on \code{v1.\allowbreak{}0.\allowbreak{}0} (\code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}) & PASS & \code{dbc97d7} /\allowbreak{} \code{f9cb84b} & access-matrix.\allowbreak{}integration.\allowbreak{}test.\allowbreak{}ts, accessibility-responsive.\allowbreak{}spec.\allowbreak{}ts, verify-performance.\allowbreak{}ts, \href{https://github.com/thrxpt/habitarc/actions/runs/48779431134}{CI 48779431134} & Theeraphat Jaingam /\allowbreak{} CI & 2026-12-14 \\
+\addlinespace[2pt]
+FR-12, NFR-06 & AC-F12-2 /\allowbreak{} STS-F12-2 & recovery-audit.\allowbreak{}unit.\allowbreak{}test.\allowbreak{}ts (4 tests in 150-test \code{dbc97d7} suite), \code{vp run verify:\allowbreak{}recovery -\allowbreak{}-\allowbreak{}audit-\allowbreak{}gcloud} on \code{postgres:\allowbreak{}16-\allowbreak{}alpine} at \code{cf57e63} (zero app/\allowbreak{}schema/\allowbreak{}deploy/\allowbreak{}script diff to \code{dbc97d7}: backup \code{31,454} B in \code{101 ms}, 0h RPO, truncated-archive failure/\allowbreak{}retry, intact \code{pg\_\allowbreak{}restore} \code{146 ms}, full drill \code{12.\allowbreak{}41 s} <= 60 min, 7 migrations/\allowbreak{}triggers/\allowbreak{}constraints + HTTP journey + untouched source DB); \code{sd31d6c61-\allowbreak{}pg} verified \code{RUNNABLE} on \code{2026-\allowbreak{}12-\allowbreak{}14}, while student IAM \code{403} and latest \code{BACKUP\_\allowbreak{}VOLUME} \code{2026-\allowbreak{}12-\allowbreak{}04} leave live Cloud SQL restore open & INCOMPLETE (IAM BLOCKED) & \code{cf57e63} /\allowbreak{} \code{dbc97d7} & recovery-audit.\allowbreak{}ts, verify-backup-recovery.\allowbreak{}ts, deployment.\allowbreak{}md, \href{https://github.com/thrxpt/habitarc/issues/19}{\#19} & Owner A & 2026-12-14 \\
+\addlinespace[2pt]
+FR-12 & AC-F12-3 /\allowbreak{} STS-F12-3 & Independent BunnyFit quick-test UAT across \code{F01}--\code{F11}, \code{\#44}/\allowbreak{}\code{\#49}, \code{\#51} on live \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}: 10/\allowbreak{}10 items PASS, 0 defects, Accepted (3 minor non-defect UI observations noted) & PASS & \code{dbc97d7} & Final Delivery PDF Appendix E (\code{uat-\allowbreak{}quick-\allowbreak{}test.\allowbreak{}md}, \code{EV-\allowbreak{}UAT-\allowbreak{}01a}--\code{10c}) & Nakagamon Saengdara \& Onsinee Chot\-chuang\-sakul\-chai (BunnyFit) & 2026-12-12 \\
+\addlinespace[2pt]
+FR-12, NFR-07, NFR-08 & AC-F12-4 /\allowbreak{} STS-F12-4 & Immutable tag \code{v1.\allowbreak{}0.\allowbreak{}0} (\code{dbc97d7}) merged via PR \code{\#58}, deployed to \code{sd31d6c61-\allowbreak{}00014-\allowbreak{}niq}, and final PDF package assembled (\code{output/\allowbreak{}pdf/\allowbreak{}project-\allowbreak{}final-\allowbreak{}delivery.\allowbreak{}pdf}); \code{NFR-\allowbreak{}08} cost-saving pause/\allowbreak{}resume verified \code{RUNNABLE} on \code{2026-\allowbreak{}12-\allowbreak{}14}; Part E demonstration video submitted (\code{Demo Habitarc}, \code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}youtu.\allowbreak{}be/\allowbreak{}p8Y04r2ct\allowbreak{}GM}, \code{05:\allowbreak{}17}); \code{AC-\allowbreak{}F05-\allowbreak{}1} Chanya Poolketkij clean local \code{v1.\allowbreak{}0.\allowbreak{}0} README setup, migration, seed, build, test, and repeat-setup check PASS (\code{2026-\allowbreak{}12-\allowbreak{}14}) & PASS & \code{dbc97d7} & \href{https://github.com/thrxpt/habitarc/actions/runs/48829592525}{Deploy 48829592525}, \href{https://github.com/thrxpt/habitarc/issues/22}{\#22} & Theeraphat \& Chanya & 2026-12-14 \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+
+\subsection{M01 --- Inline Habit Setup Maintenance Delta (\#45 / PR \#51)}
+Adds requirement \code{AC-M01-1 / STS-M01-1}: selecting an Activity Template expands \textbf{Start your Habit} inline directly below that template card, manages \code{aria-expanded} and \code{aria-controls}, maintains sequential keyboard navigation, switches cleanly across templates, and collapses on re-activation. Verified in \code{tests/workspace-habits.test.tsx}, \code{e2e/habit-setup.spec.ts}, and BunnyFit independent retest on \code{50372b1} and \code{v1.0.0} (\code{EV-UAT-02d}).
+\label{app:contracts-end}

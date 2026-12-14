@@ -1,0 +1,256 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[a4paper,margin=16mm,top=22mm,bottom=19mm,headheight=18pt]{geometry}
+\usepackage{amsmath}
+\usepackage{fontspec}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xurl}
+\usepackage{tcolorbox}
+\usepackage[hidelinks,bookmarksnumbered=true,bookmarksopen=true]{hyperref}
+
+% Habitarc palette aligned with Project Deliverable 2
+\definecolor{HInk}{HTML}{183D32}
+\definecolor{HSage}{HTML}{3D6B52}
+\definecolor{HMuted}{HTML}{4E5D57}
+\definecolor{HPale}{HTML}{EDF2EF}
+\definecolor{HRule}{HTML}{C6D3CB}
+\definecolor{HAmber}{HTML}{8A5300}
+\definecolor{HAmberBg}{HTML}{FFF6E5}
+\definecolor{HRed}{HTML}{8C2323}
+\definecolor{HRedBg}{HTML}{FCEEEE}
+\definecolor{HFrame}{HTML}{D4DED8}
+
+\hypersetup{
+  pdftitle={Habitarc - CPE 334 Final Project Delivery},
+  pdfauthor={Theeraphat Jaingam (67070501063); Chanya Poolketkij (67070501058)},
+  pdfsubject={CPE 334 Software Engineering Final Project Delivery (v1.0.0)},
+  colorlinks=true,
+  linkcolor=HInk,
+  urlcolor=HSage,
+  citecolor=HInk
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\setlength{\emergencystretch}{1.8em}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{8pt}
+
+% Reusable inline code and status badge macros
+\newcommand{\code}[1]{{\ttfamily #1}}
+\newcommand{\codesm}[1]{{\ttfamily #1}}
+
+\newcommand{\badge}[3]{%
+  \colorbox{#1}{\textcolor{#2}{\sffamily\bfseries\scriptsize\strut\,#3\,}}%
+}
+\newcommand{\badgepass}{\badge{HPale}{HInk}{PASS}}
+\newcommand{\badgecomplete}{\badge{HPale}{HInk}{COMPLETE}}
+\newcommand{\badgeincomplete}{\badge{HAmberBg}{HAmber}{INCOMPLETE}}
+\newcommand{\badgeblocked}{\badge{HRedBg}{HRed}{BLOCKED}}
+\newcommand{\badgeblockediam}{\badge{HAmberBg}{HAmber}{BLOCKED (IAM)}}
+\newcommand{\badgepending}{\badge{HAmberBg}{HAmber}{PENDING}}
+
+\newtcolorbox{calloutbox}[1]{
+  colback=HPale,
+  colframe=HSage,
+  boxrule=0.7pt,
+  arc=2pt,
+  left=8pt,
+  right=8pt,
+  top=6pt,
+  bottom=6pt,
+  fonttitle=\sffamily\bfseries\small\color{white},
+  colbacktitle=HInk,
+  title={#1}
+}
+
+\newtcolorbox{pendingbox}[1]{
+  colback=HAmberBg,
+  colframe=HAmber,
+  boxrule=0.8pt,
+  arc=2pt,
+  left=8pt,
+  right=8pt,
+  top=6pt,
+  bottom=6pt,
+  fonttitle=\sffamily\bfseries\small\color{white},
+  colbacktitle=HAmber,
+  title={#1}
+}
+
+% Listings style for source excerpts and terminal logs
+\lstset{
+  backgroundcolor=\color{HPale},
+  frame=single,
+  rulecolor=\color{HRule},
+  framesep=4pt,
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=6pt,
+  belowskip=8pt
+}
+
+% Section typography
+\usepackage{titlesec}
+\titleformat{\section}
+  {\sffamily\bfseries\Large\color{HInk}}
+  {\thesection}{0.7em}{}[\vspace{2pt}{\color{HSage}\titlerule[0.9pt]}]
+\titleformat{\subsection}
+  {\sffamily\bfseries\large\color{HInk}}
+  {\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}
+  {\sffamily\bfseries\normalsize\color{HSage}}
+  {\thesubsubsection}{0.5em}{}
+\titleformat{\paragraph}[runin]
+  {\sffamily\bfseries\small\color{HInk}}
+  {}{0pt}{}[\quad]
+
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{8pt}{3pt}
+
+% Running headers (no footer)
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\scriptsize\color{HMuted} HABITARC \quad/\quad CPE 334 FINAL PROJECT DELIVERY \quad/\quad RELEASE \texttt{v1.0.0} (\texttt{dbc97d7})}
+\fancyhead[R]{\sffamily\scriptsize\color{HMuted} \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{HRule}\leaders\hrule height \headrulewidth\hfill}}
+
+% Compact framed screenshot helper that guarantees readable proportions
+\newcommand{\uatimg}[2]{%
+  \fcolorbox{HFrame}{white}{%
+    \includegraphics[width=#1,height=64mm,keepaspectratio]{evidence/#2}%
+  }%
+}
+\newcommand{\uatimgtall}[2]{%
+  \fcolorbox{HFrame}{white}{%
+    \includegraphics[width=#1,height=78mm,keepaspectratio]{evidence/#2}%
+  }%
+}
+
+\begin{document}
+
+% ============================================================================
+% TITLE & ASSESSMENT NAVIGATION PAGE
+% ============================================================================
+\thispagestyle{empty}
+
+{\sffamily\scriptsize\bfseries\color{HSage} CPE 334 SOFTWARE ENGINEERING \quad---\quad SEMESTER 1/2026 \quad---\quad FINAL PROJECT DELIVERY}
+\vspace{2pt}
+
+{\sffamily\bfseries\Huge\color{HInk} Habitarc}
+\vspace{2pt}
+
+{\sffamily\large\color{HMuted} Habit and Activity Tracking: Complete Integrated and Verified Product Release}
+\vspace{5pt}
+{\color{HSage}\hrule height 1.2pt}
+\vspace{6pt}
+
+\begin{calloutbox}{Assessed Submission Identification and Immutable Release Anchor}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash\leavevmode\bfseries\color{HInk}}p{44mm} >{\RaggedRight\arraybackslash}X@{}}
+Students & \textbf{67070501063} Theeraphat Jaingam (\code{thrxpt}) \quad\&\quad \textbf{67070501058} Chanya Poolketkij (\code{chanya06}) \\
+Theme / Context & Theme 8: Habit and Activity Tracking --- private personal study and movement routines for students \\
+Repository URL & \url{https://github.com/thrxpt/habitarc} \\
+Immutable Release Tag & \code{v1.0.0} (annotated tag \code{601050d69bf9971b6429a498cb6869f4c52d7eba}) \\
+Assessed Commit on \code{main} & \code{dbc97d778b8106a8790852871b17600f716fa9d5} (\code{dbc97d7}, PR \href{https://github.com/thrxpt/habitarc/pull/58}{\#58}, merged 2026-12-11T12:07:33Z) \\
+Deployed Application URL & \url{https://sd31d6c61-4d7hbszvwq-as.a.run.app} \\
+Deployed Cloud Run Revision & \code{sd31d6c61-00014-niq} (100\% traffic; workflow \href{https://github.com/thrxpt/habitarc/actions/runs/48829592525}{Deploy demo 48829592525}) \\
+Published Container Digest & \code{asia-southeast1-docker.pkg.dev/\allowbreak{}cpe-se-course-2026/\allowbreak{}sd31d6c61/\allowbreak{}sd31d6c61@\allowbreak{}sha256:\allowbreak{}e80a5fb0091e54ef\allowbreak{}8b3c611ec2625688\allowbreak{}c7120ec933694354\allowbreak{}7cc81b87021c3e71} \\
+Main CI Validation Run & \href{https://github.com/thrxpt/habitarc/actions/runs/48779431134}{CI / Validate 48779431134} (150 Vitest, 13 Chromium, 10 smoke, build, 1 Docker image test --- PASS) \\
+Independent Final UAT & Team BunnyFit (Nakagamon Saengdara \code{67070501064}, Onsinee Chotchuangsakulchai \code{67070501078}) --- \textbf{10/10 PASS, 0 defects, Accepted} (2026-12-12) \\
+Demonstration Video & \href{https://youtu.be/p8Y04r2ctGM}{Demo Habitarc} (\url{https://youtu.be/p8Y04r2ctGM}, Unlisted, \code{05:17}; index on p.~\pageref{sec:part-e}) \\
+\end{tabularx}
+\end{calloutbox}
+
+\subsection*{Contents and Assessment Navigation}
+\scriptsize
+Every required engineering document, contract, AC/STS table, traceability record, and selected execution log is embedded inside this self-contained PDF. Use the internal page references below to navigate directly to rubric evidence and supporting appendices.
+
+\vspace{2pt}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}>{\bfseries}p{20mm} >{\RaggedRight\arraybackslash}p{56mm} p{15mm} >{\RaggedRight\arraybackslash}p{75mm}@{}}
+\toprule
+\textbf{Section} & \textbf{Part / Appendix} & \textbf{Pages} & \textbf{Relevant IDs and Content} \\
+\midrule
+Part A & \hyperref[sec:part-a]{Final Working Product} & \pageref{sec:part-a}--\pageref{sec:part-a-end} & Complete F01--F12/M01 table; 9 UAT demos (\code{DEMO-A1}--\code{A9}); persistence, rule rejections, backend API/access matrix \\
+\addlinespace[1.5pt]
+Part B & \hyperref[sec:part-b]{Engineering Process \& Team} & \pageref{sec:part-b}--\pageref{sec:part-b-end} & Sprint 1--3 workflow; release table; PR \code{\#39} (Sprint 2) \& PR \code{\#55} (Sprint 3) chains; TDD logs; contributions; AI use \\
+\addlinespace[1.5pt]
+Part C & \hyperref[sec:part-c]{Requirements \& Traceability} & \pageref{sec:part-c}--\pageref{sec:part-c-end} & Navigation to Appendices A--D; complete FR-01--12, BR-01--17, NFR-01--08 final verification matrix \\
+\addlinespace[1.5pt]
+Part D & \hyperref[sec:part-d]{Final QA and Product DoD} & \pageref{sec:part-d}--\pageref{sec:part-d-end} & CI/Deploy counts; NFR-05 load \& NFR-06 recovery drill; 2 code excerpts; UAT/defect/debt registers; DoD; setup \\
+\addlinespace[1.5pt]
+Part E & \hyperref[sec:part-e]{Demonstration Video} & \pageref{sec:part-e} & Video title (\code{Demo Habitarc}), unlisted YouTube link, \code{v1.0.0} anchor, and timestamp index (\code{00:00}--\code{05:17}) \\
+\midrule
+Appendix A & \hyperref[app:srs]{SRS, Glossary, \& Alignment} & \pageref{app:srs}--\pageref{app:srs-end} & Full \code{docs/srs.md}, \code{GLOSSARY.md}, and \code{v1.0.0} alignment note \\
+Appendix B & \hyperref[app:features]{Feature Inventory \& M01 Delta} & \pageref{app:features}--\pageref{app:features-end} & Complete \code{docs/features.md} (F01--F12) and Lab 7 \code{M01 / \#45} summary \\
+Appendix C & \hyperref[app:sds]{System-Level SDS and ADRs} & \pageref{app:sds}--\pageref{app:sds-end} & Complete \code{docs/system-sds.md}, ADRs 0001--0004, and \code{v1.0.0} implementation note \\
+Appendix D & \hyperref[app:contracts]{Feature Contracts, AC, and STS} & \pageref{app:contracts}--\pageref{app:contracts-end} & All 12 contracts (\code{F01}--\code{F12}), \code{M01} contract delta, and F08/F11/F12 verification ledgers \\
+Appendix E & \hyperref[app:uat]{Independent Final UAT Record} & \pageref{app:uat}--\pageref{app:uat-end} & Complete BunnyFit \code{uat-quick-test.md} execution log and Accepted sign-off on \code{v1.0.0} \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\begin{pendingbox}{Honest Disclosure of Open Verification and Submission Gates}
+\scriptsize
+Automated tests (\code{150} Vitest, \code{13} Chromium, \code{1} Docker image, \code{10} smoke tests), manual macOS \code{27.2.1} VoiceOver verification on Chrome \code{159.0.8154.59} (\code{NFR-03}), Chanya's clean local \code{v1.0.0} README setup (\code{AC-F05-1}/\code{NFR-07}), BunnyFit UAT (\code{10/10} PASS, \code{0} defects), and the Part E video (\code{Demo Habitarc}, \code{05:17}) are completed on \code{v1.0.0}. Only \textbf{NFR-06} remains open as \code{BLOCKED (IAM)} on product/DoD summaries (\code{F12}, DoD \emph{Deployment \& Recovery}) and \code{INCOMPLETE (IAM BLOCKED)} on formal traceability/verification ledgers (\code{FR-12}, \code{NFR-06}, \code{AC-F12-2}): although persistence and the isolated \code{12.41 s} \code{postgres:16-alpine} drill pass, TA-managed Student Cloud Portal least-privilege IAM (\code{403} on \code{backups list}/\code{databases list}; deployer/runner SAs scoped to deploy/runtime only) and idle cost-saving pauses outside \code{03:00 UTC} (\code{BACKUP\_VOLUME} \code{2026-12-04}; verified \code{RUNNABLE} \code{2026-12-14}) prevent student-run live Cloud SQL restore without TA privileges.
+\end{pendingbox}
+\setlength{\tabcolsep}{6pt}
+\normalsize
+
+% ============================================================================
+% MAIN PARTS A - E
+% ============================================================================
+\newpage
+\input{sections/part-a}
+
+\newpage
+\input{sections/part-b}
+
+\newpage
+\input{sections/part-c}
+
+\newpage
+\input{sections/part-d}
+
+\newpage
+\input{sections/part-e}
+
+% ============================================================================
+% APPENDICES A - E (GENERATED DETERMINISTICALLY FROM AUTHORITATIVE SOURCES)
+% ============================================================================
+\newpage
+\input{generated/appendix-a-srs}
+
+\newpage
+\input{generated/appendix-b-features}
+
+\newpage
+\input{generated/appendix-c-sds}
+
+\newpage
+\input{generated/appendix-d-contracts}
+
+\newpage
+\input{generated/appendix-e-uat}
+
+\end{document}

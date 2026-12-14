@@ -1,0 +1,82 @@
+const verifyWrongRoleAccess = async (
+  endpoint: ServerFnEndpoint,
+  fx: MatrixFixtures
+) => {
+  await assertMatrixStatuses(endpoint, "participant", 403, [
+    { name: "getWorkspace", cookie: fx.cookieA, data: "program-manager" },
+    {
+      name: "createTemplate",
+      cookie: fx.cookieA,
+      data: fx.payloads.templateEdit,
+    },
+    {
+      name: "updateTemplate",
+      cookie: fx.cookieA,
+      data: fx.payloads.templateEdit,
+    },
+    {
+      name: "archiveTemplate",
+      cookie: fx.cookieA,
+      data: fx.payloads.templateArchive,
+    },
+  ]);
+
+  await assertMatrixStatuses(endpoint, "manager", 403, [
+    { name: "getWorkspace", cookie: fx.cookieM, data: "participant" },
+    { name: "listHabits", cookie: fx.cookieM },
+    { name: "createHabit", cookie: fx.cookieM, data: fx.payloads.habitCreate },
+    { name: "reviseGoal", cookie: fx.cookieM, data: fx.payloads.goalRevise },
+    {
+      name: "archiveHabit",
+      cookie: fx.cookieM,
+      data: fx.payloads.archiveHabit,
+    },
+    { name: "setReminder", cookie: fx.cookieM, data: fx.payloads.reminder },
+    { name: "getToday", cookie: fx.cookieM },
+    { name: "getTrackingWorkspace", cookie: fx.cookieM },
+    {
+      name: "getHistory",
+      cookie: fx.cookieM,
+      data: { habitId: fx.habitAId },
+      expectedBody: { result: null },
+    },
+    {
+      name: "getReport",
+      cookie: fx.cookieM,
+      data: { habitId: fx.habitAId, windowDays: 7 },
+      expectedBody: { result: null },
+    },
+    { name: "createEntry", cookie: fx.cookieM, data: fx.payloads.createEntry },
+    { name: "updateEntry", cookie: fx.cookieM, data: fx.payloads.updateEntry },
+    { name: "deleteEntry", cookie: fx.cookieM, data: fx.payloads.deleteEntry },
+  ]);
+
+  const [home, historyPage, reportPage, reportBare, bareReportFn] =
+    await Promise.all([
+      fetch(endpoint.baseURL, { headers: { cookie: fx.cookieM } }),
+      fetch(`${endpoint.baseURL}/habits/${fx.habitAId}/history`, {
+        headers: { cookie: fx.cookieM },
+      }),
+      fetch(`${endpoint.baseURL}/reports?habitId=${fx.habitAId}`, {
+        headers: { cookie: fx.cookieM },
+      }),
+      fetch(`${endpoint.baseURL}/reports`, {
+        headers: { cookie: fx.cookieM },
+      }),
+      invokeServerFn(endpoint, "getReport", { cookie: fx.cookieM, data: {} }),
+    ]);
+  expect(home.status).toBe(200);
+  expect(home.headers.get("cache-control")).toContain("no-store");
+  expect(home.headers.get("x-content-type-options")).toBe("nosniff");
+  const homeHtml = await home.text();
+  expect(homeHtml).toContain("Activity Templates");
+  expect(homeHtml).not.toContain(fx.habitAId);
+  expect(homeHtml).not.toContain("37 minutes");
+  expect(historyPage.status).toBe(403);
+  expect(await historyPage.text()).not.toContain("37 minutes");
+  expect(reportPage.status).toBe(403);
+  expect(await reportPage.text()).not.toContain("Matrix Private Study");
+  expect(reportBare.status).toBe(403);
+  expect(bareReportFn.status).toBe(403);
+  expect(bareReportFn.body).toEqual({ result: null });
+};

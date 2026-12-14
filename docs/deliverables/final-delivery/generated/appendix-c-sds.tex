@@ -1,0 +1,229 @@
+\section{Appendix C: System-Level Design Specification (SDS) and ADRs}\label{app:sds}
+\begin{calloutbox}{v1.0.0 Released Architecture Alignment}
+The System-Level SDS preserves its Sprint 1 status banner verbatim; the final \code{v1.0.0} release (\code{dbc97d7}) realizes every planned Sprint 1--3 responsibility within the same modular TanStack Start monolith: (1) all seven Drizzle PostgreSQL migrations (\code{0000\_auth.sql} through \code{0006\_habit-reminder-time.sql}); (2) all 18 exported typed server functions in \code{src/server/functions.ts} (\code{getIdentity}, \code{getWorkspace}, \code{listTemplates}, \code{createTemplate}, \code{updateTemplate}, \code{archiveTemplate}, \code{listHabits}, \code{createHabit}, \code{reviseGoal}, \code{archiveHabit}, \code{setReminder}, \code{getToday}, \code{getTrackingWorkspace}, \code{getHistory}, \code{getReport}, \code{createEntry}, \code{updateEntry}, \code{deleteEntry}); and (3) Student Cloud Portal hosting (\code{sd31d6c61} Cloud Run, \code{sd31d6c61-pg} Cloud SQL \code{POSTGRES\_16\_15}, Secret Manager slots \code{sd31d6c61-app-secret-1}/\code{2}, and GitHub OIDC) per ADR 0002.
+\end{calloutbox}
+
+\subsection{Habitarc System-Level SDS}
+Status: accepted implementation design following user confirmation of Q25. F01--F04 are released on main through reviewed PR \#32; later product features remain planned. The Deliverable 1 ledger records current execution and release gaps. Cloud deployment is separately tracked in issue \#8; no deployment is established by this document.
+
+Read the SRS, feature inventory, traceability matrix, and sprint contracts alongside this system-level design.
+
+\subsubsection{Architecture and ownership}
+Use the existing TanStack Start application as a modular monolith. React routes render the product; authenticated server functions own application operations; PostgreSQL owns durable data and transactional concurrency. Keep date/progress calculations in a small domain module shared by Today, history, Streaks, and reports. Do not introduce separate microservices, queues, background reminder workers, or generic repository interfaces with one implementation.
+
+Suggested responsibilities, to place within the existing source tree as features are implemented:
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item Authentication configuration and session lookup: library integration plus explicit application role checks.
+\item Tracking rules: eligibility, applicable Goal Revision, numerical limits, completion, Streaks, and reporting periods. Pass a server-derived account date/time into calculations so tests can exercise boundaries deterministically.
+\item Tracking operations: transactions, ownership-scoped queries, validation, request deduplication, and mutation conflicts.
+\item Template operations: manager authorization, template validation, used-template immutability, and retirement.
+\item Routes/components: accessible forms, pending/error/empty states, and rendering server-authoritative results.
+\end{itemize}
+Browser input never determines role, owner, trusted current date, or derived totals. Route navigation guards improve usability; every server operation independently authenticates and authorizes access.
+
+Implemented flow: React forms $\rightarrow$ typed TanStack server functions $\rightarrow$ authenticated domain services $\rightarrow$ Drizzle transactions/constraints in PostgreSQL. \code{src/\allowbreak{}entries.\allowbreak{}ts} owns deterministic date/progress rules; \code{src/\allowbreak{}server/\allowbreak{}entries.\allowbreak{}ts} owns recording transactions; \code{src/\allowbreak{}server/\allowbreak{}habits.\allowbreak{}ts} owns Habit creation/locks; \code{src/\allowbreak{}server/\allowbreak{}templates.\allowbreak{}ts} owns template creation/reads. Server-only modules never enter the client bundle.
+
+\subsubsection{Role and record-access matrix}
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{47.2mm} >{\RaggedRight\arraybackslash}p{23.6mm} >{\RaggedRight\arraybackslash}p{48.8mm} >{\RaggedRight\arraybackslash}p{48.8mm}}
+\toprule
+\textbf{Operation} & \textbf{Anonymous} & \textbf{Participant} & \textbf{Program Manager} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Operation} & \textbf{Anonymous} & \textbf{Participant} & \textbf{Program Manager} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Sign in /\allowbreak{} current identity & Sign in; identity null & Own identity & Own identity \\
+\addlinespace[2pt]
+Sign out & No authenticated session to revoke & Own session & Own session \\
+\addlinespace[2pt]
+Browse active templates & 401 & Shared active library & Shared active library \\
+\addlinespace[2pt]
+Create template & 401 & 403 & Allowed \\
+\addlinespace[2pt]
+Create/\allowbreak{}list Habits & 401 & Own records only & 403 \\
+\addlinespace[2pt]
+Today /\allowbreak{} create Activity Entry & 401 & Own Habits only; other/\allowbreak{}missing Habit 404 & 403 \\
+\addlinespace[2pt]
+Future history/\allowbreak{}corrections/\allowbreak{}reports & 401 & Own records only; F06--F11 planned & 403 \\
+\addlinespace[2pt]
+Future template edit/\allowbreak{}archive & 401 & 403 & Allowed under F08 rules; planned \\
+\addlinespace[2pt]
+Provision credentials/\allowbreak{}roles & No public endpoint & No public endpoint & No public endpoint \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+Provisioning is a private operator command, outside application roles. Shared templates contain no private participant history. Authorization runs at the server-function boundary and domain service; ownership checks precede receipt replay. Database FKs/constraints preserve storage invariants but do not replace session authorization.
+
+\subsubsection{Authentication design}
+Use Better Auth 1.7.23 with its Drizzle PostgreSQL adapter and documented TanStack Start integration. Drizzle owns the shared schema, application queries, and versioned migrations, with \code{pg} as the connection driver and adapter transactions explicitly enabled; ADR 0004 records this choice. Local real-PostgreSQL integration and running TanStack HTTP tests exercise compatibility with the installed toolchain; production ingress verification remains a deployment gate. Better Auth owns password/session cryptography.
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item Mount the library handler at \code{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}\$}. Use its client for login/logout so handler-level security and rate limiting run.
+\item Enable email/password login and disable signup in the serving configuration. No recovery/invitation/admin plugin endpoints are part of this release.
+\item Provision synthetic accounts through an operator-only script using a separate, unmounted provisioning configuration and supported credential APIs. Never manipulate password hashes manually. Production account provisioning reads secrets from private input, not committed defaults or logs; rerunning setup must not reset existing passwords or erase tracking data.
+\item Use a server-owned application role and fixed Account Timezone; client requests cannot assign either. A Program Manager is not a library administrator.
+\item Accepted session policy: library-managed seven-day rolling expiry with renewal no more frequently than daily, database validation, and cookie-session caching disabled so logout/revocation is observed across instances. Retain HttpOnly/Secure/SameSite=Lax production cookies, trusted-origin checks, and explicit production base URL.
+\item Protect application server-function mutations against cross-origin requests as well; auth-handler protections alone do not cover them. Keep reads side-effect free.
+\item Use database-backed login throttling across Cloud Run instances. Limit: 10 login attempts per trusted client IP per minute, with a generic authentication failure and a clear rate-limit response. Verify the trusted proxy/IP chain before trusting forwarding headers. Minimum new password length: 12 characters; use generated credentials for shared course demos.
+\item Test expiry, revoked sessions, missing cookies, direct backend requests, role tampering, cross-user identifiers, signup denial, cross-origin writes, and replica-wide throttling. Never persist a bearer token in browser local storage.
+\end{itemize}
+Official references: \href{https://better-auth.com/docs/integrations/tanstack}{TanStack integration}, \href{https://better-auth.com/docs/adapters/postgresql}{PostgreSQL}, \href{https://better-auth.com/docs/authentication/email-password}{email/password}, \href{https://better-auth.com/docs/concepts/session-management}{sessions}, \href{https://better-auth.com/docs/reference/security}{security}, and \href{https://better-auth.com/docs/concepts/rate-limit}{rate limiting}.
+
+\subsubsection{Data model}
+Names describe responsibilities, not a frozen SQL migration. Use foreign keys, integer/check constraints, indexes, and versioned migrations. Auth-owned tables follow the pinned library schema rather than a duplicate custom session model.
+
+The table is the whole-product design. Sprint 1 has auth/timezone, templates, Habits/initial revisions, and entries/receipts in migrations 0000--0004. Habit reminder/concurrency-version fields and later mutation operations require later-sprint migrations; they are not claimed present in the current Habit table.
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{41.6mm} >{\RaggedRight\arraybackslash}p{131.6mm}}
+\toprule
+\textbf{Record} & \textbf{Essential data and constraints} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Record} & \textbf{Essential data and constraints} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Auth user/\allowbreak{}credential/\allowbreak{}session/\allowbreak{}rate-limit records & Library schema; application role and valid IANA Account Timezone are server-owned. At least two Participants and one Program Manager in synthetic demo setup \\
+\addlinespace[2pt]
+Activity Template & ID, name, description, unit, entry minimum/\allowbreak{}maximum, archive timestamp, concurrency version. BR-02 constraints. Preserve every referenced template; no destructive deletion UI \\
+\addlinespace[2pt]
+Habit & ID, owner ID, template ID, start date, optional archive-effective date, optional reminder local time, concurrency version. Archive date is exclusive: start $\le$ eligible date < archive date \\
+\addlinespace[2pt]
+Goal Revision & Habit ID, effective-from date, Daily Target, nonempty weekday set. Unique Habit/\allowbreak{}effective-from. Initial revision starts on Habit start date; only tomorrow's pending revision may be replaced \\
+\addlinespace[2pt]
+Activity Entry & ID, Habit ID, activity date, amount, created/\allowbreak{}updated instants, concurrency version. Whole-number amount; date stored as the participant's explicit calendar date, not inferred later from a creation timestamp \\
+\addlinespace[2pt]
+Mutation receipt & Actor ID, request key, operation, normalized payload fingerprint, outcome reference/\allowbreak{}status. Unique actor/\allowbreak{}request key. Retain receipts across deletion so retrying an old create cannot resurrect an entry \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+Indexes support owner-scoped Habits, Habit/date entries, template-use lookup, revision resolution by date, and auth/session expiry. Reports derive totals from source entries and revisions; do not introduce independently editable totals or Streak counters that can drift.
+
+Account Timezones are fixed; record event instants separately in UTC. Use one authoritative date/time calculation per request, including midnight eligibility checks. Local Reminder comparison needs no background scheduler: an elapsed local time on the current date is sufficient, including after a DST clock jump. Test an alternate IANA timezone and DST boundaries despite Bangkok being the default.
+
+\subsubsection{Transactions and conflicts}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item All participant tracking mutations serialize through a locked participant row before the affected Habit row. This intentionally modest approach fits course-scale traffic and gives one clear place to protect daily ceilings, revisions, archives, and the one-active-Habit rule. Keep transactions short; avoid external calls inside them.
+\item Habit creation also locks the chosen template before participant tracking locks. Manager edits/archive take the template lock, so a template cannot be edited as unused while a concurrent Habit begins using it. Keep this lock order consistent. Once used, unit/bounds remain immutable without a new versioning subsystem.
+\item Check overlapping active periods while holding the participant lock; a pending archive tomorrow still occupies today's active slot. Do not rely on a partial unique index whose predicate depends on the moving current date.
+\item Authenticate/authorize before looking up or replaying an actor's receipt. A retry with the same key and payload returns the already-applied outcome; reusing a key with a different payload fails as a conflict. Validate and persist the mutation and receipt atomically.
+\item Edit requests carry the last-seen entry/Habit version. A stale version returns a conflict and preserves the newer record. For entry date edits, both old and destination dates must remain eligible; subtract the old amount and validate both affected totals in one transaction. Deletes are retry-safe.
+\item A deleted entry's receipt remains; a retry reports the operation as previously applied and the entry as subsequently deleted. It must not recreate it.
+\item After an applied mutation, return or refetch authoritative totals/history. If a response is lost, offer retry with the same request key. Never present an unconfirmed write as saved.
+\end{itemize}
+\subsubsection{Date and history calculations}
+For a requested date, find the latest Goal Revision whose effective-from date is not after it. That date has an obligation only if it is inside the Habit tracking period and its weekday is selected. Sum eligible stored entries independently of whether the date is scheduled.
+
+Completion is total $\ge$ target on scheduled dates. Percentages use that date's target; visual fill is capped but numeric percentage is not. A future date is never missed. Empty scheduled dates become missed after their account-calendar date ends.
+
+Current Streak ends at the last completed scheduled date before or on today; an incomplete scheduled today is ignored until it ends, but an earlier missed scheduled date breaks the run. Off-schedule dates never affect the count. The longest Streak is derived across the Habit tracking period. On archived Habits, display current Streak as not applicable and retain longest Streak/history; a new Habit never inherits it.
+
+Report periods are the seven or thirty calendar dates immediately before today, intersected with the tracking period. Count scheduled dates using their revisions. Use ``Not scheduled'' for an empty completion-rate denominator and show amounts per Habit. Display lifetime current/longest Streaks separately and label them clearly so they are not mistaken for window-only counts.
+
+Archiving a Habit makes tomorrow the exclusive end date. Today's target remains due. A pending Goal Revision effective on/after the archive date has no applicable dates; reject further future revision edits on that pending-archive Habit. Do not reactivate archived Habits or templates in this release; existing Habits can continue using an archived template. Preserve historical rows and allow only eligible entry corrections to dates before the archive date.
+
+\subsubsection{Screens and application contracts}
+Use a small responsive application shell with current identity and logout. Participant navigation is Today, History, and Progress; the template picker and Habit settings are contextual flows. Manager navigation is Templates. Avoid exposing backend/infrastructure terminology in these product screens.
+
+{
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{38.1mm} >{\RaggedRight\arraybackslash}p{135.1mm}}
+\toprule
+\textbf{Surface} & \textbf{Operations and expected behavior} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Surface} & \textbf{Operations and expected behavior} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Login & Email/\allowbreak{}password, generic invalid-credential feedback, pending/\allowbreak{}rate-limited states; role-directed landing \\
+\addlinespace[2pt]
+Participant Today & Scheduled Habits, totals/\allowbreak{}target, add-entry action, separate unscheduled activity section; reminder indicator; empty-state template picker \\
+\addlinespace[2pt]
+Create Habit & Browse active templates; choose target/\allowbreak{}weekdays; display unit/\allowbreak{}range, start date, account timezone, and an existing active Habit if one prevents creation \\
+\addlinespace[2pt]
+Entry form/\allowbreak{}history & Amount/\allowbreak{}date inputs, range/\allowbreak{}window guidance, chronological entries, edit/\allowbreak{}delete for eligible rows, read-only older rows; reconfirm destructive deletion \\
+\addlinespace[2pt]
+Habit settings & Show current and pending target/\allowbreak{}schedule, explain tomorrow's effect, optional reminder time, archive confirmation and effective date \\
+\addlinespace[2pt]
+Progress & Select Habit and 7/\allowbreak{}30-date period; per-date amounts and completion states, textual equivalents for charts, completion counts/\allowbreak{}rate, lifetime Streak labels; separate Today \\
+\addlinespace[2pt]
+Manager Templates & Create, descriptive edits, unused-template measurement edits, archive confirmation; clearly explain frozen measurement fields and archive effects \\
+\addlinespace[2pt]
+\end{longtable}
+}
+
+Use typed server functions rather than creating a second public REST API. Operations are \code{list\allowbreak{}Templates}, \code{create\allowbreak{}Template}, \code{update\allowbreak{}Template}, \code{archive\allowbreak{}Template}; \code{listHabits}, \code{createHabit}, \code{reviseGoal}, \code{setReminder}, \code{archiveHabit\allowbreak{}}; \code{listEntries}, \code{createEntry}, \code{updateEntry}, \code{deleteEntry}; and \code{getToday}, \code{getHistory}, \code{getReport}. Inputs use explicit IDs, dates, amounts, expected versions, and request keys where applicable. Resolve owner from session; never accept it as authority from the browser.
+
+Common outcomes: unauthenticated (sign in), wrong role (forbidden), missing/not-owned private record (indistinguishable not found), invalid input (field errors), stale/conflicting mutation (refresh/retry guidance), and temporary service failure (safe retry with unchanged request key). Bound and validate query ranges/pagination. Server-side limits and authorization apply even when the UI hides an action.
+
+UI details above, including permanent template retirement, no reporting export, date-edit conflict behavior, and archived-current-Streak presentation, were accepted with the complete baseline in Q25.
+
+\subsubsection{Deployment and release}
+\paragraph*{Configuration and reproducible local storage}
+\code{DATABASE\_\allowbreak{}URL} is the server-only PostgreSQL connection; \code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}URL} is the exact canonical origin; \code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}SECRET} is a private random secret of at least 32 characters; \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL} points to disposable test storage with database-creation permission. Operator commands/app load ignored \code{.\allowbreak{}env.\allowbreak{}local}; exported values take precedence. Vitest requires exported \code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL}; Playwright may load that one variable from \code{.\allowbreak{}env.\allowbreak{}local}. Never expose these credentials through client-prefixed variables or commit a real environment file. \code{.\allowbreak{}env.\allowbreak{}example} documents loopback-only synthetic setup without an auth secret.
+
+Compose runs PostgreSQL 17 on loopback port 55432 with a named volume. \code{vp run db:\allowbreak{}migrate} applies versioned SQL in order under an advisory lock; \code{vp run accounts:\allowbreak{}local} creates two Participants and a Program Manager with generated passwords in a private 0600 file outside the repository. Repeated migrations/provisioning preserve working identities and records. Templates/Habits/entries are created through the demonstrated UI, rather than a hidden fixture-only product journey. Migrations 0000--0004 establish auth, timezone, template, Habit/revision, and entry/receipt storage respectively. \code{btree\_\allowbreak{}gist} installation permission is required for the Habit exclusion constraint. Compose's trust authentication is strictly local; cloud storage uses private credentials.
+
+Deliverable 1 assesses the reviewed local increment, not completed GCP or Docker delivery. The following design remains relevant for Lab 5 and the final product; its completion needs separate evidence.
+
+Build a production Docker image using the pinned toolchain and official TanStack Start production build conventions; prove the exact entrypoint in the initial deployment spike. Bind the Cloud Run port, keep secrets out of the image, and keep durable records/sessions out of its disposable filesystem. Local integration tests use real PostgreSQL in a disposable database.
+
+Use one Cloud Run service and one ordinary single-zone Cloud SQL PostgreSQL instance in the same supported region. Choose the smallest configuration that passes the agreed checks after comparing current regional pricing. Initial planning limits: zero minimum Cloud Run instances, maximum two instances, and at most five DB connections per application instance, subject to measured headroom for rollout overlap, migration, and administration. Do not treat those limits as a billing cap.
+
+Use a dedicated runtime service account with Cloud SQL connection permission and access only to required Secret Manager secrets. Prefer the supported Cloud SQL connector/socket integration; database credentials and application authorization remain necessary. Use GitHub OIDC/workload identity for deployment rather than committing service-account keys. Region, project, precise instance size, and trial expiry are deployment prerequisites.
+
+Required CI sequence: install pinned dependencies; generate route/build artifacts as needed; \code{vp check}; \code{vp test -\allowbreak{}-\allowbreak{}run} with unit and real-DB integration suites; selected browser/E2E and accessibility checks; \code{vp run build}; build the image. Make failed required checks block staging and main merges. Capture one deliberately failed check on a temporary branch for Lab 5. CI tests must fail when no required tests are discovered.
+
+After a reviewed release reaches main, publish an immutable image, run migrations once in a controlled job, deploy that image, and verify the critical journey and retrieval of preexisting data. Record commit, tag, CI run, image digest, deployment revision, test counts, and relevant screenshots. Manual pipeline approval is allowed. Never run migrations independently on each starting app instance.
+
+Use backward-compatible additive migrations where possible. Before risky schema changes, verify a backup and a reviewed recovery plan. Roll back application traffic to a compatible previous revision; do not assume database rollback is safe or automatic. Recovery drills restore into an isolated database and never overwrite the assessed data.
+
+Keep the exact assessed release reachable through grading. Do not silently replace its tag or deploy incompatible changes over it. Cost review includes build artifacts, backups, secrets, logs, and networking, not just application traffic. Daily backup retention and credit runway must cover the instructor's access period; confirm that period before promising availability.
+
+
+\subsection{Architecture Decision Records (ADRs 0001--0004)}
+\subsection{Preserve measurement rules once an activity template is used}
+Once an Activity Template has been used, freeze its Measurement Unit and validation bounds rather than applying manager edits to existing Habits and Activity Entries; changing those rules requires a new template. Managers may edit descriptive text or archive a template, which blocks new Habits but preserves existing ones, so template maintenance cannot invalidate private history or silently reinterpret recorded amounts. This trades some library-management flexibility for stable historical meaning without introducing template-version migrations.
+
+
+\subsection{Use Cloud Run and ordinary Cloud SQL within the trial budget}
+Deploy the existing TanStack Start application as one Dockerized Cloud Run service backed by an ordinary single-zone Cloud SQL PostgreSQL instance, with backups, managed secrets, and limited application scaling. This keeps durable records outside disposable application containers and uses the course-required GCP platform while accepting single-zone availability and ongoing database costs within the user's \$300 trial-credit budget. Retain non-upgraded trial billing, verify credit balance/expiry and estimate costs before provisioning, and avoid the separate 30-day Cloud SQL promotion because its backup restrictions and expiry threaten final-delivery continuity.
+
+On November 22, 2026, the course moved Lab 5 to the Student Cloud Portal. The Portal now provides the team's Cloud Run, Cloud SQL, registry, IAM and database secret. Its access, limits and retention replace the personal trial requirements for course deployment. See the deployment runbook.
+
+
+\subsection{Preserve effective-dated habit goals}
+Daily Targets and Schedules change from tomorrow through Goal Revisions, and each historical date retains the revision that applied to it rather than being recalculated against the latest settings. Repeated edits before the same effective date replace the pending revision, while eligible Activity Entry corrections still recalculate actual results. This prevents a lower target or changed weekday selection from rewriting past completion and Streaks, at the cost of retaining goal history and resolving rules by date.
+
+
+\subsection{Share Drizzle across authentication and application persistence}
+Use Drizzle as Habitarc's shared PostgreSQL schema, query, and versioned migration layer, with Better Auth using its Drizzle adapter and \code{pg} retained as the connection driver. Keep raw SQL for constraints and locking where needed, while Better Auth continues to own credentials and sessions through its supported APIs. This accepts an ORM dependency and coordination with Better Auth's generated schema in exchange for one typed persistence model and migration history across authentication and later features.
+
+\label{app:sds-end}
